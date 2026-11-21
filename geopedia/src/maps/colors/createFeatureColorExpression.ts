@@ -32,10 +32,12 @@ type RGB = [number, number, number];
 type MapExpression = unknown[];
 
 /** RGB value used for correct quiz results. */
-const CORRECT_RGB: RGB = [34, 197, 94];
+// const CORRECT_RGB: RGB = [34, 197, 94];
+const CORRECT_RGB: RGB = [0, 255, 0];
 
 /** RGB value used for incorrect quiz results. */
-const WRONG_RGB: RGB = [239, 68, 68];
+// const WRONG_RGB: RGB = [239, 68, 68];
+const WRONG_RGB: RGB = [255, 0, 0];
 
 /**
  * Converts a six-digit hexadecimal color into an RGB tuple.
@@ -232,9 +234,9 @@ export function createFeatureColorExpression(
   /*
    * Partially completed features still receive noticeable result coloring.
    *
-   * colorStrength begins at 0.25 and increases to 1 as completion reaches 1.
+   * colorStrength begins at 0.1 and increases to 1 as completion reaches 1.
    */
-  const colorStrength = ["+", 0.25, ["*", completion, 0.75]];
+  const colorStrength = ["+", 0.1, ["*", completion, 0.9]];
 
   /*
    * Blend the quiz result color with the normal map color according to the
