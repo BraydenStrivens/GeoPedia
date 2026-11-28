@@ -52,6 +52,7 @@ import * as mexicoMaps from "./countries/north-america/mexico";
 import * as puertoRicoMaps from "./countries/north-america/puerto-rico";
 import * as usVirginIslandMaps from "./countries/north-america/us-virgin-islands";
 import * as usaMaps from "./countries/north-america/usa";
+import * as australiaMaps from "./countries/oceania/australia";
 import * as argentinaMaps from "./countries/south-america/argentina";
 import * as boliviaMaps from "./countries/south-america/bolivia";
 import * as brazilMaps from "./countries/south-america/brazil";
@@ -123,6 +124,9 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
   bgd: Object.values(bangladeshMaps),
   btn: Object.values(bhutanMaps),
   npl: Object.values(nepalMaps),
+
+  // Oceania
+  aus: Object.values(australiaMaps),
 };
 
 /**

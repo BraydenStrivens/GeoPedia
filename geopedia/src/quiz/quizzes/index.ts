@@ -59,6 +59,7 @@ import * as mexicoQuizzes from "./countries/north-america/mexico";
 import * as puertoRicoQuizzes from "./countries/north-america/puerto-rico";
 import * as usVirginIslandQuizzes from "./countries/north-america/us-virgin-islands";
 import * as usaQuizzes from "./countries/north-america/usa";
+import * as australiaQuizzes from "./countries/oceania/australia";
 import * as argentinaQuizzes from "./countries/south-america/argentina";
 import * as boliviaQuizzes from "./countries/south-america/bolivia";
 import * as brazilQuizzes from "./countries/south-america/brazil";
@@ -132,6 +133,9 @@ const countryFeatureQuizzes = {
   bgd: Object.values(bangladeshQuizzes),
   btn: Object.values(bhutanQuizzes),
   npl: Object.values(nepalQuizzes),
+
+  // Oceania
+  aus: Object.values(australiaQuizzes),
 };
 
 /**
