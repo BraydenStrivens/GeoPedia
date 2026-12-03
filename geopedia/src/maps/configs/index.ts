@@ -48,6 +48,7 @@ import * as dominicanRepublicMaps from "./countries/central-america/dominican-re
 import * as guatemalaMaps from "./countries/central-america/guatemala";
 import * as panamaMaps from "./countries/central-america/panama";
 import * as portugalMaps from "./countries/europe/portugal";
+import * as spainQuizzes from "./countries/europe/spain";
 import * as canadaMaps from "./countries/north-america/canada";
 import * as mexicoMaps from "./countries/north-america/mexico";
 import * as puertoRicoMaps from "./countries/north-america/puerto-rico";
@@ -133,6 +134,7 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
 
   // Europe
   prt: Object.values(portugalMaps),
+  esp: Object.values(spainQuizzes),
 };
 
 /**
