@@ -47,6 +47,7 @@ import * as costaRicaMaps from "./countries/central-america/costa-rica";
 import * as dominicanRepublicMaps from "./countries/central-america/dominican-republic";
 import * as guatemalaMaps from "./countries/central-america/guatemala";
 import * as panamaMaps from "./countries/central-america/panama";
+import * as portugalMaps from "./countries/europe/portugal";
 import * as canadaMaps from "./countries/north-america/canada";
 import * as mexicoMaps from "./countries/north-america/mexico";
 import * as puertoRicoMaps from "./countries/north-america/puerto-rico";
@@ -129,6 +130,9 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
   // Oceania
   aus: Object.values(australiaMaps),
   nzl: Object.values(newZealandMaps),
+
+  // Europe
+  prt: Object.values(portugalMaps),
 };
 
 /**

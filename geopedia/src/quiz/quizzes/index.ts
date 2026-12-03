@@ -54,6 +54,7 @@ import * as costaRicaQuizzes from "./countries/central-america/costa-rica";
 import * as dominicanRepublicQuizzes from "./countries/central-america/dominican-republic";
 import * as guatemalaQuizzes from "./countries/central-america/guatemala";
 import * as panamaQuizzes from "./countries/central-america/panama";
+import * as portugalQuizzes from "./countries/europe/portugal";
 import * as canadaQuizzes from "./countries/north-america/canada";
 import * as mexicoQuizzes from "./countries/north-america/mexico";
 import * as puertoRicoQuizzes from "./countries/north-america/puerto-rico";
@@ -85,7 +86,7 @@ const countryFeatureQuizzes = {
   // North America
   usa: Object.values(usaQuizzes),
   can: Object.values(canadaQuizzes),
-  mex: Object.values(mexicoQuizzes),
+  mex: Object.values(mexicoQuizzes), // MANUAL GROUP BUG STARTS HERE
   pri: Object.values(puertoRicoQuizzes),
   vir: Object.values(usVirginIslandQuizzes),
 
@@ -138,6 +139,9 @@ const countryFeatureQuizzes = {
   // Oceania
   aus: Object.values(australiaQuizzes),
   nzl: Object.values(newZealandQuizzes),
+
+  // Europe
+  prt: Object.values(portugalQuizzes),
 };
 
 /**
