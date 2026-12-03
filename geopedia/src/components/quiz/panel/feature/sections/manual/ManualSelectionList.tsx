@@ -237,7 +237,7 @@ export default function ManualSelectionList({
               {/* Quiz answers represented by the feature */}
               <span className="min-w-0 flex-1 truncate">
                 {selectionItem.answers.length > 0
-                  ? selectionItem.answers.join(", ")
+                  ? selectionItem.displayAnswers.join(", ")
                   : "Unknown Answer"}
               </span>
 
