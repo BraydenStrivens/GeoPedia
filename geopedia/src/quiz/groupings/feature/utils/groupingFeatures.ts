@@ -7,6 +7,7 @@
  *
  * - Single string grouping values.
  * - Arrays of grouping values.
+ * - Boolean grouping values.
  * - Single quiz answers.
  * - Multiple quiz answers.
  * - Promoted feature IDs.
@@ -39,10 +40,12 @@ function isStringArray(value: unknown): value is string[] {
 /**
  * Returns the grouping values represented by a GeoJSON feature.
  *
- * The grouping configuration declares whether the property should contain one
- * string or an array of strings. Missing values and values that do not match
- * the configured representation are treated as unavailable and return an
- * empty array.
+ * The grouping configuration declares whether the property should contain
+ * a string, an array of strings, or a boolean. Boolean grouping properties
+ * represent a single group containing features whose value is strictly true.
+ *
+ * Missing values and values that do not match the configured representation
+ * are treated as unavailable and return an empty array.
  *
  * @param feature - Geographic feature containing the grouping property.
  * @param groupingProperty - Configuration describing the property to read.
@@ -56,6 +59,10 @@ export function getFeatureGroupingValues(
 
   if (groupingProperty.valueType === "string") {
     return typeof rawValue === "string" ? [rawValue] : [];
+  }
+
+  if (groupingProperty.valueType === "boolean") {
+    return rawValue === true ? ["true"] : [];
   }
 
   if (isStringArray(rawValue)) {

@@ -27,10 +27,14 @@ export type PropertyQuizGroupSource = {
   property: string;
 
   /**
-   * Raw GeoJSON property values whose matching features belong to the group.
+   * Normalized GeoJSON property values whose matching features
+   * belong to the group.
    *
-   * These values are stored exactly as they appear in the normalized dataset.
-   * User-facing labels are handled separately by the grouping configuration.
+   * String values are preserved, while boolean grouping
+   * properties represent true using the string "true".
+   *
+   * User-facing labels are handled separately by the
+   * grouping configuration.
    */
   values: string[];
 };
@@ -114,8 +118,15 @@ export type QuizGroupingProperty = {
   /** User-facing name of the grouping dimension. */
   label: string;
 
-  /** Shape of the grouping value stored in the GeoJSON. */
-  valueType: "string" | "string-array";
+  /**
+   * Shape of the grouping value stored in the GeoJSON.
+   *
+   * - `string` represents a single grouping value.
+   * - `string-array` allows a feature to belong to multiple groups.
+   * - `boolean` creates a single named group containing features
+   *   whose property value is true.
+   */
+  valueType: "string" | "string-array" | "boolean";
 
   /**
    * Optional mapping from raw GeoJSON values to user-facing display labels.

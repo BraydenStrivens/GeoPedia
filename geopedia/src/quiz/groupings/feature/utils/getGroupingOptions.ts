@@ -5,8 +5,9 @@
  * Options are derived directly from the quiz's GeoJSON dataset so the Property
  * Groups UI only displays values that actually occur in the map data.
  *
- * Raw GeoJSON values are preserved for matching and persistence. Optional
- * `valueLabels` affect presentation only.
+ * Normalized grouping values are preserved for matching and persistence.
+ * Optional `valueLabels` affect presentation only. Boolean grouping options
+ * default to the configured property label.
  */
 
 import type { QuizGroupingFeatureCollection } from "@/quiz/groupings/feature/hooks/useQuizGroupingData";
@@ -18,7 +19,7 @@ import { getFeatureGroupingValues } from "@/quiz/groupings/feature/utils/groupin
  * interface.
  */
 export type QuizGroupingOption = {
-  /** Raw GeoJSON value used for matching and saved-group persistence. */
+  /** Normalized grouping value used for matching and saved-group persistence. */
   value: string;
 
   /** User-facing label displayed beside the property-group checkbox. */
@@ -28,12 +29,13 @@ export type QuizGroupingOption = {
 /**
  * Discovers every unique value available for one configured grouping property.
  *
- * Each geographic feature may contribute either one grouping value or multiple
- * grouping values depending on the property's configured `valueType`.
+ * Each geographic feature may contribute zero, one, or multiple grouping
+ * values depending on the property's configured `valueType`.
  *
- * Raw values remain unchanged for group resolution and persistence. When a
- * `valueLabels` mapping exists, it is used only to produce the user-facing
- * label.
+ * Normalized values remain unchanged for group resolution and persistence.
+ * Boolean properties use the configured property label by default, while
+ * string-based properties use the normalized value. An optional `valueLabels`
+ * mapping can override these display labels.
  *
  * Results are sorted alphabetically by their display labels.
  *
@@ -45,7 +47,7 @@ export function getGroupingOptions(
   featureCollection: QuizGroupingFeatureCollection,
   groupingProperty: QuizGroupingProperty,
 ): QuizGroupingOption[] {
-  /** Unique raw values discovered across the complete GeoJSON dataset. */
+  /** Unique normalized values discovered across the complete GeoJSON dataset. */
   const uniqueValues = new Set<string>();
 
   for (const feature of featureCollection.features) {
@@ -63,7 +65,11 @@ export function getGroupingOptions(
     .map((value) => ({
       value,
 
-      label: groupingProperty.valueLabels?.[value] ?? value,
+      label:
+        groupingProperty.valueLabels?.[value] ??
+        (groupingProperty.valueType === "boolean"
+          ? groupingProperty.label
+          : value),
     }))
     .sort((firstOption, secondOption) =>
       firstOption.label.localeCompare(secondOption.label),
