@@ -1,27 +1,107 @@
-import type { FeatureQuizQuestion } from "@/quiz/types";
+import type { FeatureQuizQuestion } from "@/types/quiz";
 
 // Bhutan — 20 Dzongkhags (ADM1)
 export const bhutanDzongkhagQuestions: FeatureQuizQuestion[] = [
-  { answer: "66845921B56477857686012", display: "Bumthang", nativeDisplay: "བུམ་ཐང་" },
-  { answer: "66845921B66499017593499", display: "Chukha", nativeDisplay: "ཆུ་ཁ་" },
-  { answer: "66845921B15316385818209", display: "Dagana", nativeDisplay: "དར་དཀར་ན་" },
-  { answer: "66845921B30697351958460", display: "Gasa", nativeDisplay: "མགར་ས་" },
-  { answer: "66845921B9034035402827", display: "Haa", nativeDisplay: "ཧད་" },
-  { answer: "66845921B11724657218086", display: "Lhuntse", nativeDisplay: "ལྷུན་རྩེ་" },
-  { answer: "66845921B85706545486898", display: "Mongar", nativeDisplay: "མོང་སྒར་" },
-  { answer: "66845921B43572720469260", display: "Paro", nativeDisplay: "སྤ་རོ་" },
-  { answer: "66845921B21774439433967", display: "Pemagatshel", nativeDisplay: "པད་མ་དགའ་ཚལ་" },
-  { answer: "66845921B22612990788005", display: "Punakha", nativeDisplay: "སྤུ་ན་ཁ་" },
-  { answer: "66845921B95017424672663", display: "Samdrup Jongkhar", nativeDisplay: "བསམ་གྲུབ་ལྗོངས་མཁར་" },
-  { answer: "66845921B8526775626410", display: "Samtse", nativeDisplay: "བསམ་རྩེ་" },
-  { answer: "66845921B74484063825186", display: "Sarpang", nativeDisplay: "གསར་སྤང་" },
-  { answer: "66845921B82067974050695", display: "Thimpu", nativeDisplay: "ཐིམ་ཕུག་" },
-  { answer: "66845921B97990669910096", display: "Trashigang", nativeDisplay: "བཀྲིས་སྒང་" },
-  { answer: "66845921B83925222569127", display: "Trashiyangtse", nativeDisplay: "བཀྲིས་གཡང་རྩེ་" },
-  { answer: "66845921B42953625422300", display: "Trongsa", nativeDisplay: "ཀྲོང་གསར་" },
-  { answer: "66845921B73017953941834", display: "Tsirang", nativeDisplay: "རྩི་རང་" },
-  { answer: "66845921B16337540791352", display: "Wangdue Phodrang", nativeDisplay: "དབང་འདུས་ཕོ་བྲང་" },
-  { answer: "66845921B52582047921765", display: "Zhemgang", nativeDisplay: "གཞམས་སྒང་" },
+  {
+    answer: "66845921B56477857686012",
+    display: "Bumthang",
+    nativeDisplay: "བུམ་ཐང་",
+  },
+  {
+    answer: "66845921B66499017593499",
+    display: "Chukha",
+    nativeDisplay: "ཆུ་ཁ་",
+  },
+  {
+    answer: "66845921B15316385818209",
+    display: "Dagana",
+    nativeDisplay: "དར་དཀར་ན་",
+  },
+  {
+    answer: "66845921B30697351958460",
+    display: "Gasa",
+    nativeDisplay: "མགར་ས་",
+  },
+  {
+    answer: "66845921B9034035402827",
+    display: "Haa",
+    nativeDisplay: "ཧད་",
+  },
+  {
+    answer: "66845921B11724657218086",
+    display: "Lhuntse",
+    nativeDisplay: "ལྷུན་རྩེ་",
+  },
+  {
+    answer: "66845921B85706545486898",
+    display: "Mongar",
+    nativeDisplay: "མོང་སྒར་",
+  },
+  {
+    answer: "66845921B43572720469260",
+    display: "Paro",
+    nativeDisplay: "སྤ་རོ་",
+  },
+  {
+    answer: "66845921B21774439433967",
+    display: "Pemagatshel",
+    nativeDisplay: "པད་མ་དགའ་ཚལ་",
+  },
+  {
+    answer: "66845921B22612990788005",
+    display: "Punakha",
+    nativeDisplay: "སྤུ་ན་ཁ་",
+  },
+  {
+    answer: "66845921B95017424672663",
+    display: "Samdrup Jongkhar",
+    nativeDisplay: "བསམ་གྲུབ་ལྗོངས་མཁར་",
+  },
+  {
+    answer: "66845921B8526775626410",
+    display: "Samtse",
+    nativeDisplay: "བསམ་རྩེ་",
+  },
+  {
+    answer: "66845921B74484063825186",
+    display: "Sarpang",
+    nativeDisplay: "གསར་སྤང་",
+  },
+  {
+    answer: "66845921B82067974050695",
+    display: "Thimpu",
+    nativeDisplay: "ཐིམ་ཕུག་",
+  },
+  {
+    answer: "66845921B97990669910096",
+    display: "Trashigang",
+    nativeDisplay: "བཀྲིས་སྒང་",
+  },
+  {
+    answer: "66845921B83925222569127",
+    display: "Trashiyangtse",
+    nativeDisplay: "བཀྲིས་གཡང་རྩེ་",
+  },
+  {
+    answer: "66845921B42953625422300",
+    display: "Trongsa",
+    nativeDisplay: "ཀྲོང་གསར་",
+  },
+  {
+    answer: "66845921B73017953941834",
+    display: "Tsirang",
+    nativeDisplay: "རྩི་རང་",
+  },
+  {
+    answer: "66845921B16337540791352",
+    display: "Wangdue Phodrang",
+    nativeDisplay: "དབང་འདུས་ཕོ་བྲང་",
+  },
+  {
+    answer: "66845921B52582047921765",
+    display: "Zhemgang",
+    nativeDisplay: "གཞམས་སྒང་",
+  },
 ];
 
 // Bhutan — 205 Gewogs (ADM2)
