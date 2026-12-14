@@ -13,7 +13,7 @@ For country `<country>` (kebab-case) in continent `<continent>` (`europe`, `asia
 
 | What | Where |
 |---|---|
-| Raw source data | `data/raw/countries/<country>/` (e.g. `geoBoundaries-DNK-ADM1.geojson`) |
+| Raw source data | `data/raw/countries/<country>/`, in one subfolder per source when there are several (`geoboundaries/`, `geonorge/`, `osm/`) |
 | Intermediate files, PNG previews | `data/intermediate/countries/<country>/<topic>/` (e.g. `admin/previews/`) |
 | Production GeoJSON | `public/data/countries/<country>/geojson/<dataset>.geojson` |
 | Images (flags, etc.) | `public/data/countries/<country>/<kebab-topic>/<Name>.svg` |
@@ -147,6 +147,20 @@ Write one `<thing>Quiz.ts` per quiz, exporting `<country><Thing>Quiz: FeatureQui
   - Give the native term in parentheses.
   - Explain the format for codes: leading zeros, the trunk `0`, mobile prefixes.
   - Often mention GeoGuessr usefulness.
+- Multilingual answer labels separate languages with `" / "`, never a dash
+  (`København / Copenhagen`, `Kautokeino / Guovdageaidnu`). Put the national-language
+  name first, using a `*_NAME_OVERRIDES` map in the process script. Build the labels
+  from source language fields when the data has them.
+- Duplicate names within a quiz are told apart the way the country itself does it
+  (Norway: `Herøy i Nordland`). The quiz description must say so.
+- Countries with a recent admin reform get both versions, as in Vietnam and Norway:
+  - Every artifact carries a `pre-reform-` / `post-reform-` prefix: scripts
+    (`process/pre-reform-admin.py`), GeoJSON (`pre-reform-counties.geojson`), previews,
+    map and quiz ids (`norway-pre-reform-counties`), and TS files
+    (`preReformCountiesQuiz.ts`, `data/preReformAdmin.ts`).
+  - Constants also carry the prefix (`NORWAY_PRE_REFORM_COUNTY_QUESTIONS`).
+  - Quiz names end with ` (Pre-Reform)` / ` (Post-Reform)`.
+  - Descriptions state the years the boundaries apply to.
 - `quizTopic`: `Administrative Regions` | `Area Codes` | `Postal Codes` | `Other`
   (flags, roads, poles, plates).
 - `grouping`:
@@ -242,6 +256,34 @@ Reference implementations:
    report.
 5. `clean-road-numbering-regions.py`: reassign fragments, keeping an explicit
    `PRESERVED_COMPONENTS` set and a pinned expected reassignment count.
+
+Area code notes (from Norway):
+- Dissolve the Voronoi cells by code (`coverage_union_all`) *before* clipping to the
+  coastline. That means one clip per code instead of one per cell, which matters with
+  a detailed coast.
+- Reassign fragments in one pass. Each fragment points to the neighbouring *component*
+  it shares the longest border with. Follow fragment→fragment chains to a kept
+  component, breaking cycles at the largest member. Then apply all merges and repeat
+  until nothing moves. Moving one fragment per pass is far too slow (Norway: 21 min
+  vs 1 min).
+- Measure observation agreement only on observations inside the coastline. Points on
+  quays and small islets can't fall in any region. Set the threshold per country and
+  document it: Norway uses 97.5% because of many scattered stray numbers.
+- Where a series isn't split geographically (Oslo's 21-24 all mix across the city),
+  make it one zone ("2") and say so in the description.
+
+Road numbering notes (from Norway):
+- Before choosing which roads build the zones, compare each number length's first-digit
+  distribution with the reference image. Different road classes can follow different schemes:
+  Norway's 4-digit county roads (2020 renumbering) don't match the classic 1-9 scheme
+  that the 3-digit roads follow. Don't mix classes that conflict.
+- For full-coverage zones (no unassigned land), fill the grid cells outside the country
+  from the nearest zone, vectorise, `segmentize` to the grid size (raster polygons share
+  edges but not vertices), smooth with `coverage_simplify(..., simplify_boundary=False)`,
+  then clip to the admin coastline.
+- libosmium can't open non-ASCII absolute paths on Windows (the repo is under `俺の`):
+  pass `os.path.relpath(INPUT_PATH)` to `apply_file`.
+- Run scripts that import `osmium` without `-I`: the package is in the user site-packages.
 
 In both pipelines, the user picks between candidates by viewing the PNGs. Pin the chosen
 candidate as a constant (`SELECTED_FILTER = "F5"`, `SELECTED_CANDIDATE = "S2"`) and make
