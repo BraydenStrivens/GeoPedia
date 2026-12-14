@@ -48,13 +48,14 @@ import * as dominicanRepublicMaps from "./countries/central-america/dominican-re
 import * as guatemalaMaps from "./countries/central-america/guatemala";
 import * as panamaMaps from "./countries/central-america/panama";
 import * as belgiumMaps from "./countries/europe/belgium";
+import * as denmarkMaps from "./countries/europe/denmark";
 import * as franceMaps from "./countries/europe/france";
 import * as germanyMaps from "./countries/europe/germany";
 import * as icelandMaps from "./countries/europe/iceland";
 import * as irelandMaps from "./countries/europe/ireland";
 import * as netherlandsMaps from "./countries/europe/netherlands";
 import * as portugalMaps from "./countries/europe/portugal";
-import * as spainQuizzes from "./countries/europe/spain";
+import * as spainMaps from "./countries/europe/spain";
 import * as unitedKingdomMaps from "./countries/europe/united-kingdom";
 import * as canadaMaps from "./countries/north-america/canada";
 import * as mexicoMaps from "./countries/north-america/mexico";
@@ -141,7 +142,7 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
 
   // Europe
   prt: Object.values(portugalMaps),
-  esp: Object.values(spainQuizzes),
+  esp: Object.values(spainMaps),
   fra: Object.values(franceMaps),
   bel: Object.values(belgiumMaps),
   nld: Object.values(netherlandsMaps),
@@ -149,6 +150,7 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
   irl: Object.values(irelandMaps),
   isl: Object.values(icelandMaps),
   deu: Object.values(germanyMaps),
+  dnk: Object.values(denmarkMaps),
 };
 
 /**
