@@ -57,6 +57,7 @@ import * as netherlandsMaps from "./countries/europe/netherlands";
 import * as norwayMaps from "./countries/europe/norway";
 import * as portugalMaps from "./countries/europe/portugal";
 import * as spainMaps from "./countries/europe/spain";
+import * as swedenMaps from "./countries/europe/sweden";
 import * as unitedKingdomMaps from "./countries/europe/united-kingdom";
 import * as canadaMaps from "./countries/north-america/canada";
 import * as mexicoMaps from "./countries/north-america/mexico";
@@ -153,6 +154,7 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
   deu: Object.values(germanyMaps),
   dnk: Object.values(denmarkMaps),
   nor: Object.values(norwayMaps),
+  swe: Object.values(swedenMaps),
 };
 
 /**
