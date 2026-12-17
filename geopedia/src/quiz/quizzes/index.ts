@@ -56,6 +56,7 @@ import * as guatemalaQuizzes from "./countries/central-america/guatemala";
 import * as panamaQuizzes from "./countries/central-america/panama";
 import * as belgiumQuizzes from "./countries/europe/belgium";
 import * as denmarkQuizzes from "./countries/europe/denmark";
+import * as finlandQuizzes from "./countries/europe/finland";
 import * as franceQuizzes from "./countries/europe/france";
 import * as germanyQuizzes from "./countries/europe/germany";
 import * as icelandQuizzes from "./countries/europe/iceland";
@@ -164,6 +165,7 @@ const countryFeatureQuizzes = {
   dnk: Object.values(denmarkQuizzes),
   nor: Object.values(norwayQuizzes),
   swe: Object.values(swedenQuizzes),
+  fin: Object.values(finlandQuizzes),
 };
 
 /**

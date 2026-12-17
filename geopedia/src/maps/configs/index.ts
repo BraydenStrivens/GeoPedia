@@ -49,6 +49,7 @@ import * as guatemalaMaps from "./countries/central-america/guatemala";
 import * as panamaMaps from "./countries/central-america/panama";
 import * as belgiumMaps from "./countries/europe/belgium";
 import * as denmarkMaps from "./countries/europe/denmark";
+import * as finlandMaps from "./countries/europe/finland";
 import * as franceMaps from "./countries/europe/france";
 import * as germanyMaps from "./countries/europe/germany";
 import * as icelandMaps from "./countries/europe/iceland";
@@ -155,6 +156,7 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
   dnk: Object.values(denmarkMaps),
   nor: Object.values(norwayMaps),
   swe: Object.values(swedenMaps),
+  fin: Object.values(finlandMaps),
 };
 
 /**
