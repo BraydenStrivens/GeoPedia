@@ -8,7 +8,8 @@
   },
 
   "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "typescript.tsserver.maxTsServerMemory": 4096
   },
 
   "[typescriptreact]": {
@@ -25,5 +26,32 @@
 
   "[json]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
-  }
+  },
+
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/data/raw/**": true,
+    "**/data/intermediate/**": true,
+    "**/public/data/**": true,
+    "**/__pycache__/**": true,
+    "**/.venv/**": true
+  },
+
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/data/raw": true,
+    "**/data/intermediate": true,
+    "**/public/data": true,
+    "**/__pycache__": true,
+    "**/.venv": true
+  },
+
+  "files.associations": {
+    "*.geojson": "plaintext"
+  },
+
+  "editor.largeFileOptimizations": true
 }
