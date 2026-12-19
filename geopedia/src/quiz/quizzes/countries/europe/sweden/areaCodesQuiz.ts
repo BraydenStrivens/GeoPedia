@@ -14,7 +14,7 @@ const description =
 
 export const swedenAreaCodesQuiz: FeatureQuiz = {
   id: "sweden-area-codes",
-  name: "Riktnummer - Area Codes (Full)",
+  name: "Area Codes (Full)",
   description,
 
   quizTopic: "Area Codes",

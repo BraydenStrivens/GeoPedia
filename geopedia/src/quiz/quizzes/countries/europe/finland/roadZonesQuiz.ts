@@ -15,7 +15,7 @@ const description =
 
 export const finlandRoadZonesQuiz: FeatureQuiz = {
   id: "finland-road-zones",
-  name: "Tienumerot - Road Number Zones",
+  name: "Road Number Zones",
   description,
 
   quizTopic: "Other",

@@ -138,9 +138,10 @@ Write one `<thing>Quiz.ts` per quiz, exporting `<country><Thing>Quiz: FeatureQui
 `grouping` / `baseMapLayers` / `imageSizeMultiplier` / `questions`.
 
 - `id`: the same as the map id. Variant quizzes get their own id, e.g. `germany-state-flags`.
-- `name`: `"<Native term> - <English term>"` (`Bundesländer - Federal States`,
+- `name`: admin quizzes use `"<Native term> - <English term>"` (`Bundesländer - Federal States`,
   `Kommuner - Municipalities`).
-  - Code quizzes add a qualifier: `Postleitzahlen - Postal Codes (2 Digits)` / `(Full)`.
+  - All other quizzes (codes, roads, bus stops, flags, plates) use English only.
+  - Code quizzes add a qualifier: `Postal Codes (2 Digits)` / `(Full)`.
   - English-speaking countries use English only.
 - `description`: a `const description` of joined template strings.
   - Start with "Learn ..." and insert the count from `QUESTIONS.length` (use `.toLocaleString()` for thousands).

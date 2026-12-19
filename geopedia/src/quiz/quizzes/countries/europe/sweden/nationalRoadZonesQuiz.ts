@@ -14,7 +14,7 @@ const description =
 
 export const swedenNationalRoadZonesQuiz: FeatureQuiz = {
   id: "sweden-national-road-zones",
-  name: "Riksvägar - National Road Zones",
+  name: "National Road Zones",
   description,
 
   quizTopic: "Other",

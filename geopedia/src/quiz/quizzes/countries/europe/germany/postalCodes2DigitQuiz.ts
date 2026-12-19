@@ -10,7 +10,7 @@ const description =
 
 export const germanyPostalCodes2DigitQuiz: FeatureQuiz = {
   id: "germany-postal-codes-2-digit",
-  name: "Postleitzahlen - Postal Codes (2 Digits)",
+  name: "Postal Codes (2 Digits)",
   description,
 
   quizTopic: "Postal Codes",

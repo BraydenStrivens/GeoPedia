@@ -9,7 +9,7 @@ const description =
 
 export const germanyAreaCodes2DigitQuiz: FeatureQuiz = {
   id: "germany-area-codes-2-digit",
-  name: "Telefonvorwahlen - Area Codes (2 Digits)",
+  name: "Area Codes (2 Digits)",
   description,
 
   quizTopic: "Area Codes",

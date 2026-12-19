@@ -13,7 +13,7 @@ const description =
 
 export const swedenBusStopsQuiz: FeatureQuiz = {
   id: "sweden-bus-stops",
-  name: "Busshållplatser - Bus Stops",
+  name: "Bus Stops",
   description,
 
   quizTopic: "Other",

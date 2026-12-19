@@ -10,7 +10,7 @@ const description =
 
 export const germanyStateFlagsQuiz: FeatureQuiz = {
   id: "germany-state-flags",
-  name: "Landesflaggen - State Flags",
+  name: "State Flags",
   description,
 
   quizTopic: "Other",

@@ -10,7 +10,7 @@ const description =
 
 export const germanyStateCoatsOfArmsQuiz: FeatureQuiz = {
   id: "germany-state-coats-of-arms",
-  name: "Landeswappen - State Coats of Arms",
+  name: "State Coats of Arms",
   description,
 
   quizTopic: "Other",
