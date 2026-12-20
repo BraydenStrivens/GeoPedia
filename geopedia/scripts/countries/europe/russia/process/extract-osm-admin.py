@@ -1,0 +1,200 @@
+"""
+Extract Russia's administrative boundaries from the OSM PBF.
+
+OSM admin levels in Russia:
+    3: Federal districts (federalnye okruga)
+    4: Federal subjects (subyekty)
+    5: Divisions of Moscow and St Petersburg (and a few others)
+    6: Municipal districts, municipal okrugs, urban okrugs, ZATO
+
+Pass 1 copies the boundary=administrative relations of these levels, with
+the ways and nodes they use, into a small PBF. Pass 2 assembles their
+polygons and writes one GeoJSON per level with the name tags. Nothing is
+filtered by country here: neighbouring countries' boundaries that reach
+into the extract are removed later by the inspect and process scripts.
+
+Inputs:
+    data/raw/countries/russia/osm/russia-261216.osm.pbf
+
+Outputs:
+    data/intermediate/countries/russia/admin/
+        admin-boundaries.osm.pbf
+        osm-admin-level-3.geojson
+        osm-admin-level-4.geojson
+        osm-admin-level-5.geojson
+        osm-admin-level-6.geojson
+
+Usage:
+    python scripts/countries/europe/russia/process/extract-osm-admin.py
+"""
+
+import json
+import os
+import sys
+import time
+
+from collections import Counter
+from pathlib import Path
+
+import osmium
+import shapely
+
+
+ROOT = Path(__file__).resolve().parents[5]
+
+INPUT_PATH = ROOT / "data/raw/countries/russia/osm/russia-261216.osm.pbf"
+
+OUTPUT_DIR = ROOT / "data/intermediate/countries/russia/admin"
+
+FILTERED_PATH = OUTPUT_DIR / "admin-boundaries.osm.pbf"
+
+ADMIN_LEVELS = ("3", "4", "5", "6")
+
+KEPT_TAGS = (
+    "name",
+    "name:ru",
+    "name:en",
+    "official_name",
+    "official_status",
+    "admin_level",
+    "ISO3166-1",
+    "ISO3166-2",
+    "wikidata",
+    "addr:region",
+)
+
+
+def print_heading(title):
+    print()
+    print("=" * 70)
+    print(title)
+    print("=" * 70)
+
+
+def relative(path):
+    # libosmium cannot open non-ASCII absolute paths on Windows.
+    return os.path.relpath(path)
+
+
+def filter_relations():
+    print_heading("PASS 1: FILTERING ADMIN RELATIONS")
+
+    started = time.perf_counter()
+
+    counts = Counter()
+
+    with osmium.BackReferenceWriter(
+        relative(FILTERED_PATH),
+        ref_src=relative(INPUT_PATH),
+        overwrite=True,
+    ) as writer:
+        processor = osmium.FileProcessor(relative(INPUT_PATH), osmium.osm.RELATION)
+
+        for relation in processor:
+            tags = relation.tags
+
+            if tags.get("boundary") != "administrative":
+                continue
+
+            level = tags.get("admin_level")
+
+            # Level 2 is kept for the national outline.
+            if level not in ADMIN_LEVELS and not (level == "2" and tags.get("ISO3166-1") == "RU"):
+                continue
+
+            counts[level] += 1
+            writer.add_relation(relation)
+
+    for level, count in sorted(counts.items()):
+        print(f"  admin_level {level}: {count:,} relations")
+
+    print(f"Filtered file: {FILTERED_PATH.stat().st_size / 1e6:,.1f} MB")
+    print(f"Elapsed: {time.perf_counter() - started:,.1f} s")
+
+
+def build_polygons():
+    print_heading("PASS 2: ASSEMBLING POLYGONS")
+
+    started = time.perf_counter()
+
+    factory = osmium.geom.WKBFactory()
+
+    features = {level: [] for level in ("2", *ADMIN_LEVELS)}
+    failures = Counter()
+
+    processor = (
+        osmium.FileProcessor(relative(FILTERED_PATH))
+        .with_locations()
+        .with_areas()
+        .with_filter(osmium.filter.EntityFilter(osmium.osm.AREA))
+    )
+
+    for area in processor:
+        if area.from_way():
+            continue
+
+        tags = area.tags
+        level = tags.get("admin_level")
+
+        if level not in features or tags.get("boundary") != "administrative":
+            continue
+
+        try:
+            geometry = shapely.from_wkb(factory.create_multipolygon(area))
+        except RuntimeError:
+            failures[level] += 1
+            continue
+
+        if not geometry.is_valid:
+            geometry = shapely.make_valid(geometry)
+
+        features[level].append({
+            "type": "Feature",
+            "id": area.orig_id(),
+            "properties": {
+                "osm_id": area.orig_id(),
+                **{key: tags.get(key) for key in KEPT_TAGS if tags.get(key) is not None},
+            },
+            "geometry": shapely.geometry.mapping(geometry),
+        })
+
+    for level, items in features.items():
+        path = OUTPUT_DIR / f"osm-admin-level-{level}.geojson"
+
+        path.write_text(
+            json.dumps(
+                {"type": "FeatureCollection", "features": items},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ),
+            encoding="utf-8",
+        )
+
+        print(
+            f"  admin_level {level}: {len(items):,} polygons "
+            f"({failures[level]} failed) -> {path.name} "
+            f"({path.stat().st_size / 1e6:,.1f} MB)"
+        )
+
+    print(f"Elapsed: {time.perf_counter() - started:,.1f} s")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+
+    if not INPUT_PATH.is_file():
+        raise FileNotFoundError(INPUT_PATH)
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    started = time.perf_counter()
+
+    filter_relations()
+    build_polygons()
+
+    print_heading("PROCESSING SUMMARY")
+    print(f"Total elapsed: {time.perf_counter() - started:,.1f} s")
+
+
+if __name__ == "__main__":
+    main()
