@@ -151,6 +151,9 @@ type UsePropertyGroupEditorResult = {
   updateEditingPropertyGroup: () => void;
 };
 
+/** Shared empty selection for grouping properties with nothing checked. */
+const EMPTY_SELECTION = new Set<string>();
+
 /**
  * Returns property values that should initially appear checked.
  *
@@ -194,17 +197,77 @@ export function usePropertyGroupEditor({
   onSetActiveSavedGroup,
   onUseFullQuiz,
 }: UsePropertyGroupEditorParams): UsePropertyGroupEditorResult {
-  /** Property currently being used to construct a property group. */
+  /**
+   * Property currently being used to construct a property group. Starts on
+   * the property of the active group, so its values show as checked.
+   */
   const [selectedGroupingProperty, setSelectedGroupingProperty] =
-    useState<QuizGroupingProperty | null>(
-      quiz.grouping?.properties[0] ?? null,
-    );
+    useState<QuizGroupingProperty | null>(() => {
+      const properties = quiz.grouping?.properties ?? [];
 
-  /** Raw GeoJSON grouping values currently selected by the user. */
-  const [selectedValues, setSelectedValues] = useState<Set<string>>(
-    () =>
-      getInitialSelectedValues(activeGroup, selectedGroupingProperty),
+      const activeProperty =
+        activeGroup.type === "property"
+          ? properties.find(
+              (groupingProperty) =>
+                groupingProperty.property === activeGroup.property,
+            )
+          : undefined;
+
+      return activeProperty ?? properties[0] ?? null;
+    });
+
+  /**
+   * Raw GeoJSON grouping values checked on each grouping property, keyed by
+   * property name. Each tab keeps its own checkmarks, so switching between
+   * grouping properties and back restores them.
+   */
+  const [selectionsByProperty, setSelectionsByProperty] = useState<
+    Record<string, Set<string>>
+  >(() =>
+    selectedGroupingProperty
+      ? {
+          [selectedGroupingProperty.property]: getInitialSelectedValues(
+            activeGroup,
+            selectedGroupingProperty,
+          ),
+        }
+      : {},
   );
+
+  /** Raw GeoJSON grouping values checked on the current grouping property. */
+  const selectedValues = useMemo(
+    () =>
+      (selectedGroupingProperty &&
+        selectionsByProperty[selectedGroupingProperty.property]) ||
+      EMPTY_SELECTION,
+    [selectionsByProperty, selectedGroupingProperty],
+  );
+
+  /**
+   * Replaces the checked values of one grouping property.
+   *
+   * @param property - Grouping property whose values change.
+   * @param values - Raw property values that should be checked.
+   */
+  function setPropertyValues(property: string, values: Set<string>): void {
+    setSelectionsByProperty((currentSelections) => ({
+      ...currentSelections,
+      [property]: values,
+    }));
+  }
+
+  /**
+   * Replaces the checked values of the current grouping property.
+   *
+   * @param values - Raw property values that should be checked.
+   */
+  function setSelectedValues(values: Set<string>): void {
+    if (!selectedGroupingProperty) {
+      return;
+    }
+
+    setPropertyValues(selectedGroupingProperty.property, values);
+  }
 
   /** Whether the new property-group metadata form is open. */
   const [isSavingPropertyGroup, setIsSavingPropertyGroup] =
@@ -372,8 +435,9 @@ export function usePropertyGroupEditor({
   /**
    * Changes which GeoJSON property is being used for grouping.
    *
-   * Existing selections are cleared because their values belong to a different
-   * grouping dimension.
+   * Each grouping property keeps its own checked values, so the newly shown
+   * property displays whatever was checked on it before. The active quiz group
+   * only changes once a value is toggled.
    *
    * @param propertyName - GeoJSON property selected by the user.
    */
@@ -385,7 +449,6 @@ export function usePropertyGroupEditor({
       ) ?? null;
 
     setSelectedGroupingProperty(groupingProperty);
-    setSelectedValues(new Set());
 
     cancelSavingPropertyGroup();
   }
@@ -408,7 +471,7 @@ export function usePropertyGroupEditor({
     }
 
     setSelectedGroupingProperty(groupingProperty);
-    setSelectedValues(new Set(source.values));
+    setPropertyValues(source.property, new Set(source.values));
 
     return true;
   }

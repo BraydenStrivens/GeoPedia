@@ -115,8 +115,13 @@ export default function FeatureQuizPanelControls({
           <div className="mt-2">{settingsPanel}</div>
         )}
 
-        {/* Quiz Groups panel */}
-        {isGroupsOpen && <div className="mt-2">{groupsPanel}</div>}
+        {/*
+         * Quiz Groups panel. It stays mounted while closed so its editor
+         * state (selected tab, checked values, drafts) survives reopening.
+         */}
+        <div className={isGroupsOpen ? "mt-2" : "hidden"}>
+          {groupsPanel}
+        </div>
       </div>
     </div>
   );
