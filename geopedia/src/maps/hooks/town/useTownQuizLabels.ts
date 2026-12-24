@@ -80,6 +80,9 @@ const TOWN_QUIZ_ANSWER_IMAGE_PREFIX = "town-quiz-answer-image-";
 const ANSWER_IMAGE_MAX_WIDTH = 160;
 const ANSWER_IMAGE_MAX_HEIGHT = 100;
 
+/** CSS-pixel gap between images when one town has several answer images. */
+const ANSWER_IMAGE_GAP = 6;
+
 /**
  * Pixel ratio used when rasterizing answer images for MapLibre.
  *
@@ -140,11 +143,14 @@ type UseTownQuizLabelsParams = {
 };
 
 /**
- * Image question associated with one unique Show Answers town.
+ * Image questions associated with one unique Show Answers town.
+ *
+ * A town can have several image questions (Kyzylorda's poles and lamp posts);
+ * Show Answers places their images side by side in one label.
  */
 type TownAnswerImage = {
   town: TownData;
-  imageUrl: string;
+  imageUrls: string[];
 };
 
 /**
@@ -168,11 +174,14 @@ function getTownLabelText(town: TownData): string {
 /**
  * Returns the deterministic MapLibre image ID used by one answer town.
  *
- * @param townId - Stable canonical town ID.
+ * The ID includes the image URLs, so a town whose images differ between
+ * quizzes never reuses another quiz's registered image.
+ *
+ * @param answer - Answer town and its image URLs.
  * @returns MapLibre style-image ID.
  */
-function getTownAnswerImageId(townId: string): string {
-  return `${TOWN_QUIZ_ANSWER_IMAGE_PREFIX}${townId}`;
+function getTownAnswerImageId(answer: TownAnswerImage): string {
+  return `${TOWN_QUIZ_ANSWER_IMAGE_PREFIX}${answer.town.id}:${answer.imageUrls.join("|")}`;
 }
 
 /**
@@ -220,12 +229,11 @@ function createTownQuizGeoJson(questions: TownQuizQuestion[]) {
 }
 
 /**
- * Extracts the first image prompt associated with each unique town.
+ * Collects the image prompts associated with each unique town.
  *
- * Current configured image-town quizzes use one image question per town. The
- * first-image rule keeps the map source valid if a future quiz contains
- * multiple image questions for the same canonical town without affecting quiz
- * gameplay, where those questions remain distinct.
+ * Towns with several image questions keep every image, in question order, so
+ * Show Answers can display them together. Gameplay is unaffected: those
+ * questions remain distinct.
  *
  * @param questions - Questions participating in the active quiz.
  * @returns One image answer definition per unique town with an image prompt.
@@ -236,16 +244,23 @@ function getTownAnswerImages(
   const answers = new Map<string, TownAnswerImage>();
 
   for (const question of questions) {
-    if (
-      question.prompt?.type !== "image" ||
-      answers.has(question.town.id)
-    ) {
+    if (question.prompt?.type !== "image") {
+      continue;
+    }
+
+    const answer = answers.get(question.town.id);
+
+    if (answer) {
+      if (!answer.imageUrls.includes(question.prompt.imageUrl)) {
+        answer.imageUrls.push(question.prompt.imageUrl);
+      }
+
       continue;
     }
 
     answers.set(question.town.id, {
       town: question.town,
-      imageUrl: question.prompt.imageUrl,
+      imageUrls: [question.prompt.imageUrl],
     });
   }
 
@@ -266,24 +281,24 @@ function createTownAnswerGeoJson(answers: TownAnswerImage[]) {
   return {
     type: "FeatureCollection" as const,
 
-    features: answers.map(({ town }) => ({
+    features: answers.map((answer) => ({
       type: "Feature" as const,
 
-      id: town.id,
+      id: answer.town.id,
 
       geometry: {
         type: "Point" as const,
-        coordinates: [town.longitude, town.latitude],
+        coordinates: [answer.town.longitude, answer.town.latitude],
       },
 
       properties: {
-        id: town.id,
-        label: getTownLabelText(town),
-        imageId: getTownAnswerImageId(town.id),
-        population: town.population,
-        populationRank: town.populationRank,
-        isCapital: town.isCapital,
-        hasNativeName: town.nativeName !== undefined,
+        id: answer.town.id,
+        label: getTownLabelText(answer.town),
+        imageId: getTownAnswerImageId(answer),
+        population: answer.town.population,
+        populationRank: answer.town.populationRank,
+        isCapital: answer.town.isCapital,
+        hasNativeName: answer.town.nativeName !== undefined,
       },
     })),
   };
@@ -373,34 +388,39 @@ function loadBrowserImage(
 }
 
 /**
- * Fits an arbitrary source image inside GeoPedia's standard answer-image box.
+ * Fits source images inside GeoPedia's standard answer-image box and places
+ * them side by side.
  *
- * The image keeps its original aspect ratio and is never cropped or stretched.
- * A transparent canvas is tightly sized to the resulting fitted image so
+ * Each image keeps its original aspect ratio and is never cropped or
+ * stretched. A transparent canvas is tightly sized to the fitted images so
  * portrait, landscape, and square source assets all receive consistent maximum
- * dimensions without unnecessary transparent padding.
+ * dimensions without unnecessary transparent padding. A single image produces
+ * exactly the fitted image.
  *
- * @param image - Loaded source image.
+ * @param images - Loaded source images, in display order.
  * @returns ImageData suitable for registration with MapLibre.
  */
-function normalizeTownAnswerImage(
-  image: HTMLImageElement,
+function normalizeTownAnswerImages(
+  images: HTMLImageElement[],
 ): ImageData {
-  const scale = Math.min(
-    ANSWER_IMAGE_MAX_WIDTH / image.naturalWidth,
-    ANSWER_IMAGE_MAX_HEIGHT / image.naturalHeight,
-    1,
-  );
+  const sizes = images.map((image) => {
+    const scale = Math.min(
+      ANSWER_IMAGE_MAX_WIDTH / image.naturalWidth,
+      ANSWER_IMAGE_MAX_HEIGHT / image.naturalHeight,
+      1,
+    );
 
-  const displayWidth = Math.max(
-    1,
-    Math.round(image.naturalWidth * scale),
-  );
+    return {
+      width: Math.max(1, Math.round(image.naturalWidth * scale)),
+      height: Math.max(1, Math.round(image.naturalHeight * scale)),
+    };
+  });
 
-  const displayHeight = Math.max(
-    1,
-    Math.round(image.naturalHeight * scale),
-  );
+  const displayWidth =
+    sizes.reduce((total, size) => total + size.width, 0) +
+    ANSWER_IMAGE_GAP * (images.length - 1);
+
+  const displayHeight = Math.max(...sizes.map((size) => size.height));
 
   const canvas = document.createElement("canvas");
 
@@ -415,7 +435,22 @@ function normalizeTownAnswerImage(
     );
   }
 
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let x = 0;
+
+  images.forEach((image, index) => {
+    const { width, height } = sizes[index];
+
+    // Shorter images are centred vertically against the tallest one.
+    context.drawImage(
+      image,
+      x * ANSWER_IMAGE_PIXEL_RATIO,
+      ((displayHeight - height) / 2) * ANSWER_IMAGE_PIXEL_RATIO,
+      width * ANSWER_IMAGE_PIXEL_RATIO,
+      height * ANSWER_IMAGE_PIXEL_RATIO,
+    );
+
+    x += width + ANSWER_IMAGE_GAP;
+  });
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
@@ -435,15 +470,17 @@ async function ensureTownAnswerImages(
   answers: TownAnswerImage[],
 ): Promise<void> {
   await Promise.all(
-    answers.map(async ({ town, imageUrl }) => {
-      const imageId = getTownAnswerImageId(town.id);
+    answers.map(async (answer) => {
+      const imageId = getTownAnswerImageId(answer);
 
       if (map.hasImage(imageId)) {
         return;
       }
 
-      const image = await loadBrowserImage(imageUrl);
-      const normalizedImage = normalizeTownAnswerImage(image);
+      const images = await Promise.all(
+        answer.imageUrls.map((imageUrl) => loadBrowserImage(imageUrl)),
+      );
+      const normalizedImage = normalizeTownAnswerImages(images);
 
       /*
        * The backing bitmap is rendered at 2× resolution while MapLibre treats

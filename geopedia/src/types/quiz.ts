@@ -327,6 +327,20 @@ export interface TownQuizQuestion {
 export interface TownQuizQuestionConfig {
   townId: string;
   prompt: QuizQuestionPrompt;
+
+  /**
+   * Optional label replacing the town's name in this quiz, for questions whose
+   * answer is wider than the town itself. A regional pole paint is pinned on
+   * the region's largest town but labelled with the region
+   * ("West Kazakhstan Region" on Oral).
+   */
+  label?: string;
+
+  /**
+   * Native-language form of `label`. When `label` is set without it, the
+   * town's own native name is dropped so it does not contradict the label.
+   */
+  nativeLabel?: string;
 }
 
 /**

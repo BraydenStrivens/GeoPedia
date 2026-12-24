@@ -51,8 +51,22 @@ export function createConfiguredTownQuiz({
         );
       }
 
+      /*
+       * A label override renames the town for this quiz only, so labels,
+       * answer feedback and results all show it. The canonical town data
+       * shared by other quizzes is left untouched.
+       */
+      const questionTown =
+        questionConfig.label === undefined
+          ? town
+          : {
+              ...town,
+              name: questionConfig.label,
+              nativeName: questionConfig.nativeLabel,
+            };
+
       return {
-        town,
+        town: questionTown,
         prompt: questionConfig.prompt,
       };
     },
