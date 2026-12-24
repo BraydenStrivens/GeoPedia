@@ -43,6 +43,8 @@ import * as bhutanQuizzes from "./countries/asia/bhutan";
 import * as cambodiaQuizzes from "./countries/asia/cambodia";
 import * as indonesiaQuizzes from "./countries/asia/indonesia";
 import * as japanQuizzes from "./countries/asia/japan";
+import * as kazakhstanQuizzes from "./countries/asia/kazakhstan";
+import * as kazakhstanTownQuizzes from "./countries/asia/kazakhstan/townQuizzes";
 import * as malaysiaQuizzes from "./countries/asia/malaysia";
 import * as nepalQuizzes from "./countries/asia/nepal";
 import * as philippinesQuizzes from "./countries/asia/philippines";
@@ -148,6 +150,7 @@ const countryFeatureQuizzes = {
   bgd: Object.values(bangladeshQuizzes),
   btn: Object.values(bhutanQuizzes),
   npl: Object.values(nepalQuizzes),
+  kaz: Object.values(kazakhstanQuizzes),
 
   // Oceania
   aus: Object.values(australiaQuizzes),
@@ -179,6 +182,7 @@ const countryFeatureQuizzes = {
  */
 const countryTownQuizConfigs = {
   col: Object.values(colombiaTownQuizzes),
+  kaz: Object.values(kazakhstanTownQuizzes),
 };
 
 /**

@@ -36,6 +36,7 @@ import * as bhutanMaps from "./countries/asia/bhutan";
 import * as cambodiaMaps from "./countries/asia/cambodia";
 import * as indonesiaMaps from "./countries/asia/indonesia";
 import * as japanMaps from "./countries/asia/japan";
+import * as kazakhstanMaps from "./countries/asia/kazakhstan";
 import * as malaysiaMaps from "./countries/asia/malaysia";
 import * as nepalMaps from "./countries/asia/nepal";
 import * as philippinesMaps from "./countries/asia/philippines";
@@ -139,6 +140,7 @@ const countryMapRegistry: Record<string, MapConfig[]> = {
   bgd: Object.values(bangladeshMaps),
   btn: Object.values(bhutanMaps),
   npl: Object.values(nepalMaps),
+  kaz: Object.values(kazakhstanMaps),
 
   // Oceania
   aus: Object.values(australiaMaps),
