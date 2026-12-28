@@ -350,14 +350,11 @@ export function usePropertyGroupEditor({
   /**
    * Whether the current property selection represents a meaningful saved group.
    *
-   * Saved property groups must contain multiple grouping values while remaining
-   * smaller than the complete grouping dimension. A single value can be selected
-   * directly without saving a group, while selecting every value would duplicate
-   * Full Quiz.
+   * Saved property groups must contain multiple grouping values, since a single
+   * value can be selected directly without saving a group. Selecting every
+   * value is allowed, so a group grown over time can end up complete.
    */
-  const hasValidSavedPropertySelection =
-    selectedValues.size > 1 &&
-    selectedValues.size < groupingOptions.length;
+  const hasValidSavedPropertySelection = selectedValues.size > 1;
 
   /** Whether the current property selection may begin being saved. */
   const canBeginSavingPropertyGroup =

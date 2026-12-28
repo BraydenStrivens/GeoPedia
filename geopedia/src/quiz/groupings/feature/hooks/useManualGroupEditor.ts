@@ -208,13 +208,11 @@ export function useManualGroupEditor({
    * Whether the current manual feature selection represents a meaningful saved
    * subset.
    *
-   * A saved manual group must contain at least one feature while remaining
-   * smaller than the complete quiz. Selecting every available feature would
-   * duplicate Full Quiz.
+   * A saved manual group must contain at least one feature. Selecting every
+   * available feature is allowed, so a group grown over time can end up
+   * complete.
    */
-  const hasValidSavedManualSelection =
-    selectedFeatureIds.size > 0 &&
-    selectedFeatureIds.size < allFeatureIds.length;
+  const hasValidSavedManualSelection = selectedFeatureIds.size > 0;
 
   /** Whether the current manual selection can become a saved group. */
   const canSaveManualGroup = hasValidSavedManualSelection;
@@ -258,14 +256,13 @@ export function useManualGroupEditor({
   /**
    * Whether the manual saved-group edit may be persisted.
    *
-   * Manual groups require a name, at least one selected feature, fewer than all
-   * available features, and at least one actual change.
+   * Manual groups require a name, at least one selected feature, and at least
+   * one actual change.
    */
   const canUpdateManualGroup =
     isEditingManualGroup &&
     editGroupName.trim().length > 0 &&
     selectedFeatureIds.size > 0 &&
-    selectedFeatureIds.size < allFeatureIds.length &&
     hasManualEditChanges;
 
   /**
