@@ -118,7 +118,7 @@ export default function QuizSettingsSegmentedControl<
       <div
         className="
           relative grid grid-cols-2 rounded-lg
-          border border-brand-muted bg-brand-soft p-1
+          border border-border bg-brand-soft p-1
         "
       >
         {/* Sliding selected-option background */}
@@ -127,7 +127,7 @@ export default function QuizSettingsSegmentedControl<
           className="
             absolute bottom-1 left-1 top-1
             w-[calc((100%-0.5rem)/2)]
-            rounded-md bg-surface shadow-sm
+            rounded-md bg-button shadow-sm
             transition-transform duration-200 ease-out
           "
           style={{
@@ -145,13 +145,14 @@ export default function QuizSettingsSegmentedControl<
             type="button"
             onClick={() => onChange(option.value)}
             aria-pressed={option.value === value}
-            className="
-              relative z-10 px-2 py-1.5
-              text-xs font-semibold text-text
-              transition-colors
-              hover:text-brand
-              focus-visible:outline-none
-            "
+            className={[
+              "relative z-10 px-2 py-1.5",
+              "text-xs font-semibold transition-colors",
+              "focus-visible:outline-none",
+              option.value === value
+                ? "text-button-text"
+                : "text-text hover:text-brand",
+            ].join(" ")}
           >
             {option.label}
           </button>

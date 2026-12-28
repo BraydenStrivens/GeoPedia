@@ -70,13 +70,11 @@ export default function FullQuizSection({
           isActive
             ? [
                 "cursor-default",
-                "border-selected-surface-border",
-                "bg-selected-surface",
-                "text-selected-surface-text",
+                "border-brand bg-button text-button-text",
               ].join(" ")
             : [
                 "border-border bg-surface text-text",
-                "hover:border-brand-muted hover:bg-brand-soft",
+                "hover:bg-selected-surface",
               ].join(" "),
         ].join(" ")}
       >
