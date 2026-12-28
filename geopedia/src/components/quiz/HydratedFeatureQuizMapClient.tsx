@@ -38,6 +38,8 @@ import type { FeatureQuiz } from "@/types/quiz";
 const NO_HIGHLIGHTED_FEATURES: ReadonlySet<string> =
   new Set<string>();
 
+/** How long the "Groups unavailable during a quiz" message stays visible. */
+const GROUPS_BLOCKED_MESSAGE_DURATION_MS = 3000;
 
 /**
  * Props required by the hydrated feature quiz client.
@@ -302,6 +304,20 @@ export default function HydratedFeatureQuizMapClient({
   /** Whether the user is being told why feature Groups cannot be opened. */
   const [isGroupsBlockedMessageOpen, setIsGroupsBlockedMessageOpen] =
     useState(false);
+
+  /** Hides the "Groups unavailable" message after 3 seconds. */
+  useEffect(() => {
+    if (!isGroupsBlockedMessageOpen) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(
+      () => setIsGroupsBlockedMessageOpen(false),
+      GROUPS_BLOCKED_MESSAGE_DURATION_MS,
+    );
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isGroupsBlockedMessageOpen]);
 
   /**
    * Action waiting for the user to confirm discarding unsaved group changes.
