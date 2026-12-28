@@ -71,7 +71,7 @@ type UseActiveQuizGroupResult = {
    */
   activeQuiz: FeatureQuiz;
 
-  /** Applies a property-based, manually selected, or Full Quiz group. */
+  /** Applies a feature group or Full Quiz. */
   applyGroup: (group: ActiveQuizGroup) => void;
 
   /** Restores the complete unfiltered quiz. */

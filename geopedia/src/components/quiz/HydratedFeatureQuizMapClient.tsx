@@ -3,8 +3,8 @@
  *
  * This component connects a feature quiz to its persisted settings,
  * language-presentation capability, GeoJSON grouping data, saved groups,
- * manual feature-selection workflow, optional GeoGuessr filtering, map
- * interaction state, and floating quiz panels.
+ * the group editor, optional GeoGuessr filtering, map interaction state, the
+ * unsaved-changes confirmation, and floating quiz panels.
  *
  * Feature-specific orchestration lives here so the shared `QuizMapClient`
  * hydration boundary does not need to understand the internal state or
@@ -13,24 +13,31 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import FeatureQuizMap from "@/components/map/FeatureQuizMap";
 import FeatureQuizPanelControls from "@/components/quiz/controls/feature/FeatureQuizPanelControls";
+import {
+  type QuizLeaveGuard,
+  QuizLeaveGuardContext,
+} from "@/components/quiz/overlay/shared/QuizLeaveGuardContext";
 import FeatureQuizGroupsPanel from "@/components/quiz/panel/feature/FeatureQuizGroupsPanel";
 import FeatureQuizSettingsPanel from "@/components/quiz/panel/feature/FeatureQuizSettingsPanel";
+import DiscardChangesModal from "@/components/quiz/panel/feature/shared/DiscardChangesModal";
 import { getFeatureAnswers } from "@/maps/labels/feature/featureAnswers";
 import type { MapConfig, QuizMapClickBehavior } from "@/maps/types";
 import { useActiveQuizGroup } from "@/quiz/groupings/feature/hooks/useActiveQuizGroup";
-import { useManualGroupSelection } from "@/quiz/groupings/feature/hooks/useManualGroupSelection";
+import { useGroupEditor } from "@/quiz/groupings/feature/hooks/useGroupEditor";
 import { useQuizGroupingData } from "@/quiz/groupings/feature/hooks/useQuizGroupingData";
 import { useSavedQuizGroups } from "@/quiz/groupings/feature/hooks/useSavedQuizGroups";
-import type {
-  ActiveQuizGroup,
-  SavedQuizGroup,
-} from "@/quiz/groupings/feature/types";
+import type { SavedQuizGroup } from "@/quiz/groupings/feature/types";
 import { useFeatureQuizSettings } from "@/quiz/hooks/useFeatureQuizSettings";
 import type { FeatureQuiz } from "@/types/quiz";
+
+/** Selection highlighted on the map outside edit mode: none. */
+const NO_HIGHLIGHTED_FEATURES: ReadonlySet<string> =
+  new Set<string>();
+
 
 /**
  * Props required by the hydrated feature quiz client.
@@ -89,15 +96,6 @@ export default function HydratedFeatureQuizMapClient({
   const { featureCollection } = useQuizGroupingData(
     mapConfig.geojsonUrl,
   );
-
-  /**
-   * ID of the saved group currently applied to the feature quiz.
-   *
-   * `null` means Full Quiz or an unsaved temporary group is active.
-   */
-  const [activeSavedGroupId, setActiveSavedGroupId] = useState<
-    string | null
-  >(null);
 
   /**
    * Whether the current feature quiz should include only geographic features
@@ -189,83 +187,91 @@ export default function HydratedFeatureQuizMapClient({
     return answers;
   }, [featureCollection, quiz.answerProperty]);
 
-  /**
-   * Feature quiz definition actually supplied to the interactive map.
-   *
-   * The active group is resolved first by `useActiveQuizGroup`. GeoGuessr Only
-   * then acts as a second independent filter over that already-resolved
-   * question set.
-   */
-  const filteredActiveQuiz = useMemo(() => {
-    if (!isGeoGuessrOnly) {
-      return activeQuiz;
-    }
-
-    return {
-      ...activeQuiz,
-
-      questions: activeQuiz.questions.filter((question) =>
-        geoGuessrAnswers.has(String(question.answer)),
-      ),
-    };
-  }, [activeQuiz, isGeoGuessrOnly, geoGuessrAnswers]);
-
-  /**
-   * Owns the temporary feature selection used while manually constructing or
-   * editing a quiz group.
-   */
-  const {
-    isSelecting,
-    selectedFeatureIds,
-    beginSelection,
-    toggleFeature,
-    removeFeature,
-    clearSelection,
-    selectAllFeatures,
-    cancelSelection,
-  } = useManualGroupSelection();
-
-  /**
-   * Manual-selection mode temporarily replaces normal feature quiz clicking
-   * with feature-selection behavior.
-   */
-  const mapClickBehavior: QuizMapClickBehavior = isSelecting
-    ? "select"
-    : "quiz";
-
   /** Loads and persists user-created groups belonging to this feature quiz. */
   const { savedGroups, saveGroup, updateGroup, deleteGroup } =
     useSavedQuizGroups(countryId, quiz.id);
 
   /**
-   * Feature IDs rendered by the map for the currently active group and optional
-   * GeoGuessr-only filter.
+   * Owns the group being created or edited, its workflow, and which saved
+   * group is active.
+   */
+  const editor = useGroupEditor({
+    savedGroups,
+    saveGroup,
+    updateGroup,
+    deleteGroup,
+    activeGroup,
+    applyGroup,
+    resetToFullQuiz,
+  });
+
+  const { isEditing } = editor;
+
+  /**
+   * Feature quiz definition actually supplied to the interactive map.
    *
-   * Without GeoGuessr filtering, Full Quiz continues to use `null` so MapLibre
-   * removes all grouping filters. When GeoGuessr Only is enabled, even Full
-   * Quiz supplies an explicit feature set because non-GeoGuessr countries must
-   * be removed.
+   * Edit mode always shows the complete quiz so features outside the group
+   * can be added. Otherwise the active group is used. GeoGuessr Only then acts
+   * as a second independent filter.
+   */
+  const filteredActiveQuiz = useMemo(() => {
+    const baseQuiz = isEditing ? quiz : activeQuiz;
+
+    if (!isGeoGuessrOnly) {
+      return baseQuiz;
+    }
+
+    return {
+      ...baseQuiz,
+
+      questions: baseQuiz.questions.filter((question) =>
+        geoGuessrAnswers.has(String(question.answer)),
+      ),
+    };
+  }, [
+    isEditing,
+    quiz,
+    activeQuiz,
+    isGeoGuessrOnly,
+    geoGuessrAnswers,
+  ]);
+
+  /**
+   * Edit mode replaces normal feature quiz clicking with selection.
+   */
+  const mapClickBehavior: QuizMapClickBehavior = isEditing
+    ? "select"
+    : "quiz";
+
+  /**
+   * Feature IDs rendered by the map for the current group and optional
+   * GeoGuessr Only filter.
+   *
+   * Without GeoGuessr filtering, Full Quiz and edit mode use `null` so
+   * MapLibre removes all grouping filters. When GeoGuessr Only is enabled, an
+   * explicit feature set is always supplied because non-GeoGuessr countries
+   * must be removed.
    */
   const activeFeatureIds = useMemo(() => {
+    const showsEveryFeature =
+      isEditing || activeGroup.type === "full";
+
     if (!isGeoGuessrOnly) {
-      return activeGroup.type === "full"
+      return showsEveryFeature
         ? null
         : Array.from(resolvedGroup?.featureIds ?? []);
     }
 
-    /* Full Quiz becomes every GeoGuessr-enabled feature. */
-    if (activeGroup.type === "full") {
+    if (showsEveryFeature) {
       return Array.from(geoGuessrFeatureIds);
     }
 
-    /*
-     * Property and manual groups are intersected with the GeoGuessr feature
-     * set.
-     */
+    /* Groups are intersected with the GeoGuessr feature set. */
     return Array.from(resolvedGroup?.featureIds ?? []).filter(
       (featureId) => geoGuessrFeatureIds.has(String(featureId)),
     );
   }, [
+    isEditing,
     activeGroup,
     resolvedGroup,
     isGeoGuessrOnly,
@@ -276,17 +282,13 @@ export default function HydratedFeatureQuizMapClient({
    * Whether the inactive feature quiz is currently displaying its normal Show
    * Answers view.
    *
-   * This state lives alongside the grouping workflow because entering manual
-   * feature selection explicitly leaves normal Show Answers mode.
+   * Entering edit mode leaves this view, because edit mode has its own answer
+   * label control.
    */
   const [isShowingAnswers, setIsShowingAnswers] = useState(false);
 
-  /**
-   * Whether feature quiz answer labels are displayed while manually selecting
-   * map features.
-   */
-  const [showManualSelectionAnswers, setShowManualSelectionAnswers] =
-    useState(true);
+  /** Whether answer labels are displayed on the map while editing a group. */
+  const [showEditorAnswers, setShowEditorAnswers] = useState(true);
 
   /** Controls whether the feature quiz Settings panel is currently visible. */
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -300,6 +302,112 @@ export default function HydratedFeatureQuizMapClient({
   /** Whether the user is being told why feature Groups cannot be opened. */
   const [isGroupsBlockedMessageOpen, setIsGroupsBlockedMessageOpen] =
     useState(false);
+
+  /**
+   * Action waiting for the user to confirm discarding unsaved group changes.
+   *
+   * While set, the discard-changes modal is shown.
+   */
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<
+    (() => void) | null
+  >(null);
+
+  const { hasUnsavedChanges } = editor;
+
+  /**
+   * Asks the browser to confirm closing or reloading the tab while the group
+   * editor holds unsaved changes.
+   */
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      return;
+    }
+
+    function handleBeforeUnload(event: BeforeUnloadEvent): void {
+      event.preventDefault();
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () =>
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  /**
+   * Runs an action that would discard the open group, asking first when it
+   * holds unsaved changes.
+   *
+   * @param action - Action to run once confirmed.
+   */
+  function requestLeave(action: () => void): void {
+    if (!hasUnsavedChanges) {
+      action();
+
+      return;
+    }
+
+    /* Wrapped so React stores the function instead of calling it. */
+    setPendingLeaveAction(() => action);
+  }
+
+  /** Runs the pending action, discarding the unsaved changes. */
+  function discardChanges(): void {
+    const action = pendingLeaveAction;
+
+    setPendingLeaveAction(null);
+
+    action?.();
+  }
+
+  /** Closes the confirmation and keeps editing. */
+  function keepEditing(): void {
+    setPendingLeaveAction(null);
+  }
+
+  /** Leave guard used by the overlay's back link. */
+  const leaveGuard: QuizLeaveGuard = {
+    hasUnsavedChanges,
+    requestLeave,
+  };
+
+  /**
+   * Prepares the map for edit mode, then runs the editor action entering it.
+   *
+   * Normal Show Answers is closed because edit mode provides its own answer
+   * label control, which starts visible.
+   *
+   * @param enterEditing - Editor action that enters edit mode.
+   */
+  function startEditing(enterEditing: () => void): void {
+    setIsShowingAnswers(false);
+    setShowEditorAnswers(true);
+
+    enterEditing();
+  }
+
+  /** Starts a new group. */
+  function createGroup(): void {
+    requestLeave(() => startEditing(editor.createGroup));
+  }
+
+  /** Enters edit mode for the open group or the active saved group. */
+  function beginEditing(): void {
+    startEditing(editor.beginEditing);
+  }
+
+  /**
+   * Activates or deactivates a saved group.
+   *
+   * @param group - Saved group selected by the user.
+   */
+  function toggleSavedGroup(group: SavedQuizGroup): void {
+    requestLeave(() => editor.toggleSavedGroup(group));
+  }
+
+  /** Restores Full Quiz. */
+  function useFullQuiz(): void {
+    requestLeave(editor.restoreFullQuiz);
+  }
 
   /**
    * Toggles the normal inactive feature quiz Show Answers view.
@@ -335,39 +443,6 @@ export default function HydratedFeatureQuizMapClient({
   }
 
   /**
-   * Applies an unsaved feature group and clears any previously active saved
-   * group.
-   *
-   * @param group - Unsaved feature group that should become active.
-   */
-  function applyUnsavedGroup(group: ActiveQuizGroup): void {
-    setActiveSavedGroupId(null);
-
-    applyGroup(group);
-  }
-
-  /**
-   * Applies a saved feature group without clearing its saved-group identity.
-   *
-   * This is used when creating, loading, or updating a persisted group.
-   *
-   * @param group - Saved group source that should become active.
-   */
-  function applySavedGroup(group: ActiveQuizGroup): void {
-    applyGroup(group);
-  }
-
-  /**
-   * Restores the complete feature quiz and clears any active saved-group
-   * selection.
-   */
-  function useFullQuiz(): void {
-    setActiveSavedGroupId(null);
-
-    resetToFullQuiz();
-  }
-
-  /**
    * Synchronizes the feature map's quiz-running state with the surrounding UI.
    *
    * Starting a quiz automatically closes the Groups panel because changing the
@@ -387,164 +462,77 @@ export default function HydratedFeatureQuizMapClient({
     setIsGroupsBlockedMessageOpen(false);
   }
 
-  /**
-   * Starts a fresh manual feature-selection session.
-   *
-   * Manual selection always begins from Full Quiz so every geographic feature
-   * is visible and selectable regardless of which property or saved group was
-   * previously active.
-   *
-   * Entering this workflow also leaves the normal quiz Show Answers view
-   * because manual selection provides its own independent answer-label control.
-   */
-  function beginManualSelection(): void {
-    /*
-     * Manual selection is a new unsaved grouping workflow, so any previously
-     * active saved-group identity is cleared.
-     */
-    setActiveSavedGroupId(null);
-
-    resetToFullQuiz();
-
-    setIsShowingAnswers(false);
-    setShowManualSelectionAnswers(true);
-
-    beginSelection();
-  }
-
-  /**
-   * Starts editing an existing manual saved group.
-   *
-   * The map returns to Full Quiz before selection begins so features outside
-   * the saved group remain visible and can be added to the edit.
-   *
-   * Normal Show Answers is closed because manual editing provides its own
-   * answer-label control.
-   *
-   * @param featureIds - Feature IDs currently stored by the saved manual group.
-   */
-  function beginEditingManualGroup(
-    featureIds: Iterable<string>,
-  ): void {
-    resetToFullQuiz();
-
-    setIsShowingAnswers(false);
-    setShowManualSelectionAnswers(true);
-
-    beginSelection(featureIds);
-  }
-
-  /**
-   * Cancels the current manual-selection workflow.
-   *
-   * Answer visibility is reset to its default so the next manual-selection
-   * session starts with labels visible.
-   */
-  function cancelManualSelection(): void {
-    cancelSelection();
-
-    setShowManualSelectionAnswers(true);
-  }
-
-  /**
-   * Toggles answer-label visibility during manual feature selection.
-   */
-  function toggleManualSelectionAnswers(): void {
-    setShowManualSelectionAnswers((previousValue) => !previousValue);
-  }
-
-  /**
-   * Toggles a saved feature group between active and inactive.
-   *
-   * Selecting an inactive saved group applies its stored source. Selecting the
-   * currently active saved group returns to Full Quiz.
-   *
-   * @param savedGroup - Saved feature group selected by the user.
-   */
-  function toggleSavedGroup(savedGroup: SavedQuizGroup): void {
-    if (activeSavedGroupId === savedGroup.id) {
-      setActiveSavedGroupId(null);
-
-      resetToFullQuiz();
-
-      return;
-    }
-
-    setActiveSavedGroupId(savedGroup.id);
-
-    applyGroup(savedGroup.source);
-  }
-
   return (
-    <div className="relative h-full w-full">
-      {/* Interactive feature quiz map */}
-      <FeatureQuizMap
-        mapConfig={mapConfig}
-        quiz={filteredActiveQuiz}
-        quizSettings={settings}
-        areInactiveQuizActionsDisabled={isSelecting}
-        clickBehavior={mapClickBehavior}
-        activeFeatureIds={activeFeatureIds}
-        onFeatureSelect={toggleFeature}
-        manualSelectedFeatureIds={selectedFeatureIds}
-        showManualSelectionAnswers={
-          isSelecting && showManualSelectionAnswers
-        }
-        isShowingAnswers={isShowingAnswers}
-        onToggleShowAnswers={toggleShowAnswers}
-        onQuizRunningChange={handleQuizRunningChange}
-      />
+    <QuizLeaveGuardContext.Provider value={leaveGuard}>
+      <div className="relative h-full w-full">
+        {/* Interactive feature quiz map */}
+        <FeatureQuizMap
+          mapConfig={mapConfig}
+          quiz={filteredActiveQuiz}
+          quizSettings={settings}
+          areInactiveQuizActionsDisabled={isEditing}
+          clickBehavior={mapClickBehavior}
+          activeFeatureIds={activeFeatureIds}
+          onFeatureSelect={editor.toggleFeature}
+          manualSelectedFeatureIds={
+            isEditing
+              ? editor.selectedFeatureIds
+              : NO_HIGHLIGHTED_FEATURES
+          }
+          showManualSelectionAnswers={isEditing && showEditorAnswers}
+          isShowingAnswers={isShowingAnswers}
+          onToggleShowAnswers={toggleShowAnswers}
+          onQuizRunningChange={handleQuizRunningChange}
+        />
 
-      {/* Floating feature quiz Settings and Groups controls */}
-      <FeatureQuizPanelControls
-        isSettingsOpen={isSettingsOpen}
-        isGroupsOpen={isGroupsOpen}
-        isGroupsBlockedMessageOpen={isGroupsBlockedMessageOpen}
-        onToggleSettings={toggleSettingsPanel}
-        onToggleGroups={toggleGroupsPanel}
-        onCloseGroupsBlockedMessage={() =>
-          setIsGroupsBlockedMessageOpen(false)
-        }
-        settingsPanel={
-          <FeatureQuizSettingsPanel
-            settings={settings}
-            hasNativeDisplays={hasNativeDisplays}
-            onChange={setSettings}
+        {/* Floating feature quiz Settings and Groups controls */}
+        <FeatureQuizPanelControls
+          isSettingsOpen={isSettingsOpen}
+          isGroupsOpen={isGroupsOpen}
+          isGroupsBlockedMessageOpen={isGroupsBlockedMessageOpen}
+          onToggleSettings={toggleSettingsPanel}
+          onToggleGroups={toggleGroupsPanel}
+          onCloseGroupsBlockedMessage={() =>
+            setIsGroupsBlockedMessageOpen(false)
+          }
+          settingsPanel={
+            <FeatureQuizSettingsPanel
+              settings={settings}
+              hasNativeDisplays={hasNativeDisplays}
+              onChange={setSettings}
+            />
+          }
+          groupsPanel={
+            <FeatureQuizGroupsPanel
+              quiz={quiz}
+              promoteId={mapConfig.promoteId}
+              featureCollection={featureCollection}
+              activeGroup={activeGroup}
+              savedGroups={savedGroups}
+              editor={editor}
+              isGeoGuessrOnly={isGeoGuessrOnly}
+              geoGuessrFeatureIds={geoGuessrFeatureIds}
+              showEditorAnswers={showEditorAnswers}
+              onToggleEditorAnswers={() =>
+                setShowEditorAnswers((wasShowing) => !wasShowing)
+              }
+              onGeoGuessrOnlyChange={setIsGeoGuessrOnly}
+              onUseFullQuiz={useFullQuiz}
+              onToggleSavedGroup={toggleSavedGroup}
+              onCreateGroup={createGroup}
+              onEdit={beginEditing}
+            />
+          }
+        />
+
+        {/* Unsaved-changes confirmation */}
+        {pendingLeaveAction && (
+          <DiscardChangesModal
+            onDiscard={discardChanges}
+            onKeepEditing={keepEditing}
           />
-        }
-        groupsPanel={
-          <FeatureQuizGroupsPanel
-            quiz={quiz}
-            promoteId={mapConfig.promoteId}
-            featureCollection={featureCollection}
-            activeGroup={activeGroup}
-            activeSavedGroupId={activeSavedGroupId}
-            savedGroups={savedGroups}
-            onApplyGroup={applyUnsavedGroup}
-            onApplySavedGroup={applySavedGroup}
-            onUseFullQuiz={useFullQuiz}
-            onGeoGuessrOnlyChange={setIsGeoGuessrOnly}
-            onToggleSavedGroup={toggleSavedGroup}
-            onSaveGroup={saveGroup}
-            onUpdateGroup={updateGroup}
-            onDeleteGroup={deleteGroup}
-            isManualSelecting={isSelecting}
-            isGeoGuessrOnly={isGeoGuessrOnly}
-            manualSelectedFeatureIds={selectedFeatureIds}
-            showManualSelectionAnswers={showManualSelectionAnswers}
-            onBeginManualSelection={beginManualSelection}
-            onBeginEditingManualGroup={beginEditingManualGroup}
-            onRemoveManualFeature={removeFeature}
-            onClearManualSelection={clearSelection}
-            onSelectAllManualFeatures={selectAllFeatures}
-            onCancelManualSelection={cancelManualSelection}
-            onToggleManualSelectionAnswers={
-              toggleManualSelectionAnswers
-            }
-            onSetActiveSavedGroup={setActiveSavedGroupId}
-          />
-        }
-      />
-    </div>
+        )}
+      </div>
+    </QuizLeaveGuardContext.Provider>
   );
 }

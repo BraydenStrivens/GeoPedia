@@ -4,46 +4,16 @@
  * Quiz groups reduce a complete quiz to a subset of its geographic features
  * and questions.
  *
- * Groups can be defined in two ways:
- *
- * - Property groups select features using configured GeoJSON property values.
- * - Feature groups select individual geographic features by stable ID.
- *
- * Saved groups persist one of those selection definitions for later reuse.
+ * Every group is a set of stable feature IDs. The group editor builds that set
+ * from property-group rows, individual features, and map clicks, but the
+ * result is always stored as plain feature IDs.
  */
 
 /**
- * Identifies a group created from one or more values of a configured GeoJSON
- * property.
- *
- * For example, a US area-code group could use a normalized `states` property
- * with the values `OR`, `WA`, and `CA`.
- */
-export type PropertyQuizGroupSource = {
-  /** Identifies this as a GeoJSON property-based group. */
-  type: "property";
-
-  /** GeoJSON property used to determine geographic feature membership. */
-  property: string;
-
-  /**
-   * Normalized GeoJSON property values whose matching features
-   * belong to the group.
-   *
-   * String values are preserved, while boolean grouping
-   * properties represent true using the string "true".
-   *
-   * User-facing labels are handled separately by the
-   * grouping configuration.
-   */
-  values: string[];
-};
-
-/**
- * Identifies a group created by manually selecting geographic features.
+ * Identifies a group by the stable IDs of the geographic features it contains.
  */
 export type FeatureQuizGroupSource = {
-  /** Identifies this as a manually selected feature group. */
+  /** Identifies this as a feature-ID group. */
   type: "features";
 
   /**
@@ -55,11 +25,9 @@ export type FeatureQuizGroupSource = {
 };
 
 /**
- * Describes how the geographic features belonging to a non-full quiz group are
- * selected.
+ * Describes which geographic features belong to a non-full quiz group.
  */
-export type QuizGroupSource =
-  PropertyQuizGroupSource | FeatureQuizGroupSource;
+export type QuizGroupSource = FeatureQuizGroupSource;
 
 /**
  * Represents a user-created quiz group persisted for later reuse.
@@ -74,16 +42,15 @@ export type SavedQuizGroup = {
   /** Optional user-facing description of the group. */
   description?: string;
 
-  /** Selection definition used to resolve the group's features and answers. */
+  /** Feature IDs belonging to the group. */
   source: QuizGroupSource;
 };
 
 /**
  * Describes the group currently applied to a quiz.
  *
- * `full` represents the complete unfiltered quiz. Other values reuse the same
- * property-based and feature-based selection definitions supported by saved
- * groups.
+ * `full` represents the complete unfiltered quiz. Other values use the same
+ * feature-ID definition as saved groups.
  */
 export type ActiveQuizGroup =
   | {
@@ -108,8 +75,8 @@ export type ResolvedQuizGroup = {
 };
 
 /**
- * Defines one GeoJSON property that can be used to create property-based quiz
- * groups.
+ * Defines one GeoJSON property the group editor can use to organise features
+ * into selectable rows.
  */
 export type QuizGroupingProperty = {
   /** GeoJSON property used to determine group membership. */
@@ -131,8 +98,8 @@ export type QuizGroupingProperty = {
   /**
    * Optional mapping from raw GeoJSON values to user-facing display labels.
    *
-   * Raw values remain unchanged for group matching and persistence. When no
-   * mapping exists for a value, the raw value itself is displayed.
+   * Raw values remain unchanged for group matching. When no mapping exists for
+   * a value, the raw value itself is displayed.
    */
   valueLabels?: Record<string, string>;
 };
@@ -145,6 +112,6 @@ export type QuizGroupingProperty = {
  * configuration entirely.
  */
 export type QuizGroupingConfig = {
-  /** GeoJSON properties that may be used to construct property-based groups. */
+  /** GeoJSON properties the group editor can organise features by. */
   properties: QuizGroupingProperty[];
 };

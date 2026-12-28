@@ -1,382 +1,144 @@
 /**
- * Coordinates GeoPedia's feature quiz-group selection interface.
+ * Displays GeoPedia's feature quiz Groups panel.
  *
- * The panel connects:
+ * The panel shows:
  *
- * - Full Quiz selection.
- * - Saved-group activation and editing.
- * - Property-based group creation and editing.
- * - Manual feature-selection group creation and editing.
+ * - Full Quiz, with the optional GeoGuessr Only filter.
+ * - Saved groups, which can be activated or opened for editing.
+ * - The group editor, for creating and editing groups of features.
  *
- * Property-specific and manual-specific editor state is delegated to focused
- * hooks. This component owns panel-level presentation state and coordinates
- * transitions between the available grouping workflows.
+ * Group state lives in `useGroupEditor`, owned by the quiz client so the map
+ * can share the selection. The client also wraps actions that would discard
+ * unsaved work with a confirmation.
  */
 
 "use client";
 
 import { useMemo, useRef, useState } from "react";
 
-import { useManualGroupEditor } from "@/quiz/groupings/feature/hooks/useManualGroupEditor";
-import { usePropertyGroupEditor } from "@/quiz/groupings/feature/hooks/usePropertyGroupEditor";
+import type { GroupEditor } from "@/quiz/groupings/feature/hooks/useGroupEditor";
 import type { QuizGroupingFeatureCollection } from "@/quiz/groupings/feature/hooks/useQuizGroupingData";
 import type {
   ActiveQuizGroup,
-  QuizGroupSource,
   SavedQuizGroup,
 } from "@/quiz/groupings/feature/types";
 import type { FeatureQuiz } from "@/types/quiz";
 
+import GroupEditorSection from "./sections/editor/GroupEditorSection";
 import FullQuizSection from "./sections/FullQuizSection";
-import ManualSelectionSection from "./sections/manual/ManualSelectionSection";
-import PropertyGroupsSection from "./sections/property/PropertyGroupsSection";
 import SavedGroupsSection from "./sections/SavedGroupsSection";
-import GroupMetadataFields from "./shared/GroupMetadataFields";
 
 /**
  * Props required by the quiz Groups panel.
  */
 type FeatureQuizGroupsPanelProps = {
-  /** Complete feature-quiz definition containing optional grouping configuration. */
+  /** Complete feature quiz definition with optional grouping configuration. */
   quiz: FeatureQuiz;
 
   /** GeoJSON property containing each feature's stable map ID. */
   promoteId?: string;
 
-  /** Loaded GeoJSON used by property and manual grouping workflows. */
+  /** Loaded GeoJSON used by the group editor. */
   featureCollection: QuizGroupingFeatureCollection | null;
 
   /** Group currently applied to the quiz. */
   activeGroup: ActiveQuizGroup;
 
-  /** Groups previously saved for this quiz. */
+  /** Groups saved for this quiz. */
   savedGroups: SavedQuizGroup[];
 
-  /** ID of the saved group currently applied to the quiz. */
-  activeSavedGroupId: string | null;
+  /** Group editor state and controls. */
+  editor: GroupEditor;
 
-  /** Whether manual map-selection mode is active. */
-  isManualSelecting: boolean;
-
-  /** Feature IDs currently selected by manual grouping. */
-  manualSelectedFeatureIds: ReadonlySet<string>;
-
-  /** Whether answer labels are visible during manual selection. */
-  showManualSelectionAnswers: boolean;
-
-  /** Whether GeoGuessr-only filtering is currently enabled. */
+  /** Whether GeoGuessr Only filtering is enabled. */
   isGeoGuessrOnly: boolean;
 
-  /** Applies an unsaved group to the quiz. */
-  onApplyGroup: (group: ActiveQuizGroup) => void;
+  /** Feature IDs of GeoGuessr countries. */
+  geoGuessrFeatureIds: ReadonlySet<string>;
 
-  /** Applies a saved group without clearing its saved-group identity. */
-  onApplySavedGroup: (group: ActiveQuizGroup) => void;
+  /** Whether answer labels are shown on the map while editing. */
+  showEditorAnswers: boolean;
 
-  /** Begins a new manual feature-selection workflow. */
-  onBeginManualSelection: () => void;
+  /** Toggles answer labels while editing. */
+  onToggleEditorAnswers: () => void;
 
-  /** Begins editing a saved manual group using its existing feature IDs. */
-  onBeginEditingManualGroup: (featureIds: Iterable<string>) => void;
-
-  /** Removes one manually selected feature. */
-  onRemoveManualFeature: (featureId: string) => void;
-
-  /** Clears every manually selected feature. */
-  onClearManualSelection: () => void;
-
-  /** Selects every supplied manual feature. */
-  onSelectAllManualFeatures: (featureIds: Iterable<string>) => void;
-
-  /** Cancels manual selection and clears its temporary state. */
-  onCancelManualSelection: () => void;
-
-  /** Toggles answer labels during manual feature selection. */
-  onToggleManualSelectionAnswers: () => void;
-
-  /** Creates and persists a new saved group. */
-  onSaveGroup: (
-    name: string,
-    description: string | undefined,
-    source: QuizGroupSource,
-  ) => SavedQuizGroup;
-
-  /** Updates an existing saved group. */
-  onUpdateGroup: (
-    groupId: string,
-    name: string,
-    description: string | undefined,
-    source: QuizGroupSource,
-  ) => void;
-
-  /** Permanently removes a saved group. */
-  onDeleteGroup: (groupId: string) => void;
-
-  /** Marks a saved group as active. */
-  onSetActiveSavedGroup: (groupId: string | null) => void;
-
-  /** Restores the complete unfiltered quiz. */
-  onUseFullQuiz: () => void;
-
-  /** Enables or disables GeoGuessr-only filtering. */
+  /** Enables or disables GeoGuessr Only filtering. */
   onGeoGuessrOnlyChange: (isEnabled: boolean) => void;
 
-  /** Loads or unloads a saved group. */
+  /** Restores Full Quiz (asks first when there are unsaved changes). */
+  onUseFullQuiz: () => void;
+
+  /** Activates or deactivates a saved group (asks first when needed). */
   onToggleSavedGroup: (group: SavedQuizGroup) => void;
+
+  /** Starts a new group (asks first when needed). */
+  onCreateGroup: () => void;
+
+  /** Enters edit mode for the open or active saved group. */
+  onEdit: () => void;
 };
 
 /**
- * Displays the Groups sidebar and coordinates transitions between grouping
- * workflows.
+ * Displays the Groups sidebar.
  *
- * @param props - Quiz data, current group state, manual-selection state, and
- * persistence callbacks.
+ * @param props - Quiz data, group state, and callbacks.
  * @returns The complete Groups panel.
  */
 export default function FeatureQuizGroupsPanel({
   quiz,
   promoteId,
   featureCollection,
-
   activeGroup,
-  activeSavedGroupId,
   savedGroups,
-
-  isManualSelecting,
-  manualSelectedFeatureIds,
-  showManualSelectionAnswers,
+  editor,
   isGeoGuessrOnly,
-
-  onApplyGroup,
-  onApplySavedGroup,
-  onBeginManualSelection,
-  onBeginEditingManualGroup,
-  onRemoveManualFeature,
-  onClearManualSelection,
-  onSelectAllManualFeatures,
-  onCancelManualSelection,
-  onToggleManualSelectionAnswers,
-
-  onSaveGroup,
-  onUpdateGroup,
-  onDeleteGroup,
-  onSetActiveSavedGroup,
-  onUseFullQuiz,
+  geoGuessrFeatureIds,
+  showEditorAnswers,
+  onToggleEditorAnswers,
   onGeoGuessrOnlyChange,
+  onUseFullQuiz,
   onToggleSavedGroup,
+  onCreateGroup,
+  onEdit,
 }: FeatureQuizGroupsPanelProps) {
-  /**
-   * Scrollable Groups panel element.
-   *
-   * Used to keep newly revealed forms and editing controls visible without
-   * requiring the user to manually scroll after expanding the panel.
-   */
+  /** Scrollable Groups panel element. */
   const groupsPanelScrollRef = useRef<HTMLDivElement>(null);
 
+  /** ID of the saved group whose description is expanded. */
+  const [expandedDescriptionGroupId, setExpandedDescriptionGroupId] =
+    useState<string | null>(null);
+
   /**
-   * Smoothly scrolls the Groups panel to its newly expanded bottom content.
+   * Whether the loaded map data provides GeoGuessr eligibility information.
    *
-   * requestAnimationFrame waits until React has committed the state change that
-   * revealed the additional UI before measuring the panel's new scroll height.
+   * The GeoGuessr Only control is hidden for quizzes whose data does not
+   * define the `geoguessr` property.
+   */
+  const supportsGeoGuessrFilter = useMemo(
+    () =>
+      featureCollection?.features.some(
+        (feature) =>
+          typeof feature.properties?.geoguessr === "boolean",
+      ) ?? false,
+    [featureCollection],
+  );
+
+  /**
+   * Smoothly scrolls the Groups panel to its bottom, where the group editor
+   * opens.
+   *
+   * requestAnimationFrame waits until React has committed the newly revealed
+   * content before measuring the panel's scroll height.
    */
   function scrollGroupsPanelToBottom(): void {
     requestAnimationFrame(() => {
       const groupsPanel = groupsPanelScrollRef.current;
 
-      if (!groupsPanel) {
-        return;
-      }
-
-      groupsPanel.scrollTo({
+      groupsPanel?.scrollTo({
         top: groupsPanel.scrollHeight,
         behavior: "smooth",
       });
     });
-  }
-
-  /** ID of the saved group currently being edited. */
-  const [editingGroupId, setEditingGroupId] = useState<string | null>(
-    null,
-  );
-
-  /** Name draft belonging to the saved group currently being edited. */
-  const [editGroupName, setEditGroupName] = useState("");
-
-  /** Description draft belonging to the saved group currently being edited. */
-  const [editGroupDescription, setEditGroupDescription] =
-    useState("");
-
-  /** ID of the saved group whose optional description is expanded. */
-  const [expandedDescriptionGroupId, setExpandedDescriptionGroupId] =
-    useState<string | null>(null);
-
-  /** Saved group currently being edited. */
-  const editingGroup = useMemo(
-    () => savedGroups.find((group) => group.id === editingGroupId),
-    [savedGroups, editingGroupId],
-  );
-
-  /** Whether the current edit target is property-based. */
-  const isEditingPropertyGroup =
-    editingGroup?.source.type === "property";
-
-  /** Whether the current edit target is manually feature-selected. */
-  const isEditingManualGroup =
-    editingGroup?.source.type === "features";
-
-  /**
-   * Whether property-group controls must be unavailable because manual feature
-   * selection currently owns the grouping workflow.
-   */
-  const arePropertyGroupInteractionsBlocked = isManualSelecting;
-
-  /**
-   * Whether the loaded map data provides GeoGuessr eligibility information.
-   *
-   * The GeoGuessr Only control is hidden completely for quizzes whose geographic
-   * data does not define the `geoguessr` property.
-   */
-  const supportsGeoGuessrFilter = useMemo(() => {
-    return (
-      featureCollection?.features.some(
-        (feature) =>
-          typeof feature.properties?.geoguessr === "boolean",
-      ) ?? false
-    );
-  }, [featureCollection]);
-
-  /**
-   * Property-group creation, selection, validation, and updating.
-   */
-  const propertyEditor = usePropertyGroupEditor({
-    quiz,
-    featureCollection,
-    activeGroup,
-    activeSavedGroupId,
-    editingGroup,
-    editGroupName,
-    editGroupDescription,
-
-    onApplyGroup,
-    onApplySavedGroup,
-    onSaveGroup,
-    onUpdateGroup,
-    onSetActiveSavedGroup,
-    onUseFullQuiz,
-  });
-
-  /**
-   * Manual-group derived data, validation, creation, and updating.
-   */
-  const manualEditor = useManualGroupEditor({
-    quiz,
-    promoteId,
-    featureCollection,
-
-    selectedFeatureIds: manualSelectedFeatureIds,
-
-    editingGroup,
-    editGroupName,
-    editGroupDescription,
-
-    onSaveGroup,
-    onUpdateGroup,
-    onApplySavedGroup,
-    onSetActiveSavedGroup,
-    onCancelManualSelection,
-  });
-
-  /**
-   * Clears the metadata belonging to the current saved-group edit session.
-   */
-  function clearSavedGroupEditState(): void {
-    setEditingGroupId(null);
-    setEditGroupName("");
-    setEditGroupDescription("");
-  }
-
-  /**
-   * Restores Full Quiz and clears temporary property-group UI state.
-   */
-  function useFullQuiz(): void {
-    propertyEditor.clearPropertySelection();
-    propertyEditor.cancelSavingPropertyGroup();
-
-    onUseFullQuiz();
-  }
-
-  /**
-   * Opens the property-group metadata form and keeps the newly revealed fields
-   * visible.
-   */
-  function beginSavingPropertyGroup(): void {
-    propertyEditor.beginSavingPropertyGroup();
-
-    scrollGroupsPanelToBottom();
-  }
-
-  /**
-   * Begins manual feature selection and keeps its expanded controls visible.
-   */
-  function beginManualSelection(): void {
-    onBeginManualSelection();
-
-    scrollGroupsPanelToBottom();
-  }
-
-  /**
-   * Opens the manual-group metadata form and keeps the newly revealed fields
-   * visible.
-   */
-  function beginSavingManualGroup(): void {
-    manualEditor.beginSavingManualGroup();
-
-    scrollGroupsPanelToBottom();
-  }
-
-  /**
-   * Loads or unloads a saved group and synchronizes the appropriate editor.
-   *
-   * @param savedGroup - Saved group selected by the user.
-   */
-  function toggleSavedGroup(savedGroup: SavedQuizGroup): void {
-    const isCurrentlyActive = activeSavedGroupId === savedGroup.id;
-
-    /*
-     * Selecting a saved group other than the current edit target ends the existing
-     * edit session. The newly selected group owns the next active state, so only
-     * the local edit metadata is cleared rather than restoring the previous group.
-     */
-    if (editingGroupId !== null && editingGroupId !== savedGroup.id) {
-      clearSavedGroupEditState();
-    }
-
-    if (isCurrentlyActive) {
-      propertyEditor.clearPropertySelection();
-      propertyEditor.cancelSavingPropertyGroup();
-
-      onToggleSavedGroup(savedGroup);
-
-      return;
-    }
-
-    /*
-     * A saved group is replacing the current grouping workflow. Any temporary
-     * manual selection must be discarded before the saved group becomes active.
-     */
-    if (isManualSelecting) {
-      cancelManualSelection();
-    }
-
-    if (savedGroup.source.type === "property") {
-      propertyEditor.loadPropertyGroup(savedGroup.source);
-    } else {
-      propertyEditor.clearPropertySelection();
-    }
-
-    propertyEditor.cancelSavingPropertyGroup();
-
-    onToggleSavedGroup(savedGroup);
   }
 
   /**
@@ -390,174 +152,18 @@ export default function FeatureQuizGroupsPanel({
     );
   }
 
-  /**
-   * Toggles edit mode for a saved group or switches editing to another group.
-   *
-   * Property groups load their saved property values into the Property Groups
-   * editor. Manual groups enter feature-selection mode with their persisted
-   * feature IDs preselected.
-   *
-   * @param savedGroup - Saved group whose editing state should toggle.
-   */
-  function toggleSavedGroupEditing(savedGroup: SavedQuizGroup): void {
-    if (editingGroupId === savedGroup.id) {
-      cancelEditingSavedGroup();
-
-      return;
-    }
-
-    /*
-     * Validate property groups before changing shared edit state so a missing
-     * grouping configuration cannot leave the panel partially in edit mode.
-     */
-    if (savedGroup.source.type === "property") {
-      const loaded = propertyEditor.loadPropertyGroup(
-        savedGroup.source,
-      );
-
-      if (!loaded) {
-        return;
-      }
-    }
-
-    /*
-     * Property editing replaces any temporary manual-selection workflow.
-     */
-    if (isManualSelecting) {
-      cancelManualSelection();
-    }
-
-    propertyEditor.cancelSavingPropertyGroup();
-    manualEditor.cancelSavingManualGroup();
-
-    setEditingGroupId(savedGroup.id);
-    setEditGroupName(savedGroup.name);
-    setEditGroupDescription(savedGroup.description ?? "");
-
-    if (savedGroup.source.type === "property") {
-      onApplySavedGroup(savedGroup.source);
-      onSetActiveSavedGroup(savedGroup.id);
-
-      scrollGroupsPanelToBottom();
-
-      return;
-    }
-
-    /*
-     * Manual editing requires Full Quiz visibility so features outside the
-     * persisted group remain available for selection.
-     */
-    propertyEditor.clearPropertySelection();
-
-    onBeginEditingManualGroup(savedGroup.source.featureIds);
-    onSetActiveSavedGroup(savedGroup.id);
+  /** Starts a new group and scrolls to the editor. */
+  function createGroup(): void {
+    onCreateGroup();
 
     scrollGroupsPanelToBottom();
   }
 
-  /**
-   * Cancels saved-group editing and restores the group's persisted state.
-   */
-  function cancelEditingSavedGroup(): void {
-    if (!editingGroup) {
-      clearSavedGroupEditState();
-
-      return;
-    }
-
-    if (editingGroup.source.type === "property") {
-      const restored = propertyEditor.loadPropertyGroup(
-        editingGroup.source,
-      );
-
-      if (restored) {
-        onApplySavedGroup(editingGroup.source);
-        onSetActiveSavedGroup(editingGroup.id);
-      }
-
-      clearSavedGroupEditState();
-
-      return;
-    }
-
-    /*
-     * Discard the temporary manual-selection draft and restore the persisted
-     * manual saved group.
-     */
-    onCancelManualSelection();
-    onApplySavedGroup(editingGroup.source);
-    onSetActiveSavedGroup(editingGroup.id);
-
-    clearSavedGroupEditState();
-  }
-
-  /**
-   * Persists the current saved property-group edit and exits edit mode.
-   */
-  function updateEditingPropertyGroup(): void {
-    if (!propertyEditor.canUpdatePropertyGroup) {
-      return;
-    }
-
-    propertyEditor.updateEditingPropertyGroup();
-
-    clearSavedGroupEditState();
-  }
-
-  /**
-   * Persists the current saved manual-group edit and exits edit mode.
-   */
-  function updateEditingManualGroup(): void {
-    if (!manualEditor.canUpdateManualGroup) {
-      return;
-    }
-
-    manualEditor.updateEditingManualGroup();
-
-    clearSavedGroupEditState();
-  }
-
-  /**
-   * Deletes the saved group currently being edited and restores Full Quiz.
-   */
-  function deleteEditingSavedGroup(): void {
-    if (!editingGroup) {
-      return;
-    }
-
-    onDeleteGroup(editingGroup.id);
-
-    /*
-     * Only manual edit sessions own temporary map-selection state.
-     */
-    if (editingGroup.source.type === "features") {
-      onCancelManualSelection();
-    }
-
-    propertyEditor.clearPropertySelection();
-
-    clearSavedGroupEditState();
-
-    onUseFullQuiz();
-  }
-
-  /**
-   * Selects every feature available to manual grouping and keeps the expanded
-   * manual-selection content visible in the Groups panel.
-   */
-  function selectAllManualFeatures(): void {
-    onSelectAllManualFeatures(manualEditor.allFeatureIds);
+  /** Enters edit mode and scrolls to the editor. */
+  function edit(): void {
+    onEdit();
 
     scrollGroupsPanelToBottom();
-  }
-
-  /**
-   * Cancels the complete new manual-selection workflow.
-   */
-  function cancelManualSelection(): void {
-    manualEditor.cancelSavingManualGroup();
-
-    onCancelManualSelection();
   }
 
   return (
@@ -589,113 +195,37 @@ export default function FeatureQuizGroupsPanel({
 
         {/* Full Quiz */}
         <FullQuizSection
-          isActive={activeGroup.type === "full"}
+          isActive={
+            activeGroup.type === "full" && editor.session === null
+          }
           isGeoGuessrOnly={isGeoGuessrOnly}
           supportsGeoGuessrFilter={supportsGeoGuessrFilter}
-          onUseFullQuiz={useFullQuiz}
+          onUseFullQuiz={onUseFullQuiz}
           onGeoGuessrOnlyChange={onGeoGuessrOnlyChange}
         />
 
         {/* Saved Groups */}
         <SavedGroupsSection
           savedGroups={savedGroups}
-          activeSavedGroupId={activeSavedGroupId}
-          editingGroupId={editingGroupId}
+          activeSavedGroupId={editor.activeSavedGroupId}
           openDescriptionGroupId={expandedDescriptionGroupId}
-          onToggleGroup={toggleSavedGroup}
+          onToggleGroup={onToggleSavedGroup}
           onToggleDescription={toggleSavedGroupDescription}
-          onToggleEditing={toggleSavedGroupEditing}
         />
 
-        {/* Shared saved-group edit metadata */}
-        {editingGroup && (
-          <div className="my-4 rounded-lg border border-border bg-surface-muted p-3">
-            <GroupMetadataFields
-              name={editGroupName}
-              description={editGroupDescription}
-              onNameChange={setEditGroupName}
-              onDescriptionChange={setEditGroupDescription}
-            />
-          </div>
-        )}
-
-        {/* Property Groups */}
-        {quiz.grouping?.properties.length ? (
-          <PropertyGroupsSection
-            groupingProperties={quiz.grouping.properties}
-            selectedGroupingProperty={
-              propertyEditor.selectedGroupingProperty
-            }
-            selectedValues={propertyEditor.selectedValues}
-            groupingOptions={propertyEditor.groupingOptions}
-            isInteractionBlocked={arePropertyGroupInteractionsBlocked}
-            isEditingGroup={isEditingPropertyGroup}
-            canUpdateGroup={propertyEditor.canUpdatePropertyGroup}
-            canBeginSavingGroup={
-              propertyEditor.canBeginSavingPropertyGroup
-            }
-            canSaveGroup={propertyEditor.canSavePropertyGroup}
-            isSavingGroup={propertyEditor.isSavingPropertyGroup}
-            saveGroupName={propertyEditor.newPropertyGroupName}
-            saveGroupDescription={
-              propertyEditor.newPropertyGroupDescription
-            }
-            onChangeGroupingProperty={
-              propertyEditor.changeGroupingProperty
-            }
-            onToggleGroupingValue={propertyEditor.togglePropertyValue}
-            onSelectAll={propertyEditor.selectAllPropertyValues}
-            onDeselectAll={propertyEditor.clearPropertySelection}
-            onBeginSaving={beginSavingPropertyGroup}
-            onSave={propertyEditor.saveCurrentPropertyGroup}
-            onCancelSaving={propertyEditor.cancelSavingPropertyGroup}
-            onUpdate={updateEditingPropertyGroup}
-            onDelete={deleteEditingSavedGroup}
-            onCancelEditing={cancelEditingSavedGroup}
-            onSaveGroupNameChange={
-              propertyEditor.setNewPropertyGroupName
-            }
-            onSaveGroupDescriptionChange={
-              propertyEditor.setNewPropertyGroupDescription
-            }
-            onRequestPanelScroll={scrollGroupsPanelToBottom}
-          />
-        ) : null}
-
-        {/* Manual feature selection */}
-        <ManualSelectionSection
-          isSelecting={isManualSelecting}
-          selectionItems={manualEditor.selectionItems}
-          selectedAnswerCount={manualEditor.selectionAnswerCount}
-          showAnswers={showManualSelectionAnswers}
-          canSave={manualEditor.canSaveManualGroup}
-          isSavingGroup={manualEditor.isSavingManualGroup}
-          isEditingGroup={isEditingManualGroup}
-          canUpdate={manualEditor.canUpdateManualGroup}
-          groupName={manualEditor.newManualGroupName}
-          groupDescription={manualEditor.newManualGroupDescription}
-          canConfirmSave={manualEditor.canConfirmManualSave}
-          onBeginSelection={beginManualSelection}
-          onRemoveFeature={onRemoveManualFeature}
-          onDeselectAll={onClearManualSelection}
-          canSelectAll={
-            manualSelectedFeatureIds.size <
-            manualEditor.allFeatureIds.length
+        {/* Group editor */}
+        <GroupEditorSection
+          quiz={quiz}
+          promoteId={promoteId}
+          featureCollection={featureCollection}
+          visibleFeatureIds={
+            isGeoGuessrOnly ? geoGuessrFeatureIds : null
           }
-          onSelectAll={selectAllManualFeatures}
-          onToggleShowAnswers={onToggleManualSelectionAnswers}
-          onBeginSaving={beginSavingManualGroup}
-          onSave={manualEditor.saveCurrentManualGroup}
-          onCancelSaving={manualEditor.cancelSavingManualGroup}
-          onCancelEditing={cancelEditingSavedGroup}
-          onGroupNameChange={manualEditor.setNewManualGroupName}
-          onGroupDescriptionChange={
-            manualEditor.setNewManualGroupDescription
-          }
-          onCancel={cancelManualSelection}
-          onUpdate={updateEditingManualGroup}
-          onDelete={deleteEditingSavedGroup}
-          onRequestPanelScroll={scrollGroupsPanelToBottom}
+          editor={editor}
+          showAnswers={showEditorAnswers}
+          onToggleShowAnswers={onToggleEditorAnswers}
+          onCreateGroup={createGroup}
+          onEdit={edit}
         />
       </div>
     </div>

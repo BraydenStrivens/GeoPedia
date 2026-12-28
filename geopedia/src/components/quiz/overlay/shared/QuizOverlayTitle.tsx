@@ -10,7 +10,10 @@
  */
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
+
+import { useQuizLeaveGuard } from "./QuizLeaveGuardContext";
 
 /**
  * Props required by the shared quiz overlay title.
@@ -70,11 +73,43 @@ export default function QuizOverlayTitle({
   quizName,
 }: QuizOverlayTitleProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const leaveGuard = useQuizLeaveGuard();
+
+  const listingHref = getQuizListingHref(pathname);
+
+  /**
+   * Asks before leaving when the quiz holds unsaved work.
+   *
+   * Clicks that open a new tab or window are left alone, since they do not
+   * leave the current page.
+   *
+   * @param event - Click on the back link.
+   */
+  function handleBackClick(
+    event: MouseEvent<HTMLAnchorElement>,
+  ): void {
+    if (
+      !leaveGuard?.hasUnsavedChanges ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+
+    leaveGuard.requestLeave(() => router.push(listingHref));
+  }
 
   return (
     <div className="flex items-center gap-2 rounded-lg bg-surface/80 px-2 py-2 backdrop-blur-md">
       <Link
-        href={getQuizListingHref(pathname)}
+        href={listingHref}
+        onClick={handleBackClick}
         title="Back to quizzes"
         aria-label="Back to quizzes"
         className={[

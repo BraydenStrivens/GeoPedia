@@ -5,12 +5,9 @@
  *
  * - Activating or deactivating a saved group.
  * - Displaying an optional saved-group description.
- * - Entering or leaving saved-group edit mode.
- * - Visually identifying the active and currently edited groups.
  *
- * Persistence and editing coordination remain owned by
- * `FeatureQuizGroupsPanel`. This component is responsible only for presenting
- * saved-group state and forwarding user interactions.
+ * The active group is edited with the group editor's Edit button below.
+ * This component only presents saved-group state and forwards interactions.
  */
 
 "use client";
@@ -27,9 +24,6 @@ type SavedGroupsSectionProps = {
   /** ID of the saved group currently applied to the quiz. */
   activeSavedGroupId: string | null;
 
-  /** ID of the saved group currently being edited. */
-  editingGroupId: string | null;
-
   /** ID of the saved group whose description is currently expanded. */
   openDescriptionGroupId: string | null;
 
@@ -38,39 +32,30 @@ type SavedGroupsSectionProps = {
 
   /** Opens or closes a saved group's optional description. */
   onToggleDescription: (groupId: string) => void;
-
-  /** Toggles edit mode or switches editing to another saved group. */
-  onToggleEditing: (group: SavedQuizGroup) => void;
 };
 
 /**
- * Displays saved feature quiz groups and their activation, description, and
- * editing controls.
+ * Displays saved feature quiz groups with activation and description
+ * controls.
  *
- * Active groups use GeoPedia's soft selected surface so selection remains
- * prominent without giving an entire saved-group row the visual weight of a
- * primary action button. Description and edit controls use lighter brand
- * accents within each row.
+ * The active group uses the primary button blue. Inactive groups are white
+ * with a light blue hover.
  *
  * @param props - Saved-group section properties.
  * @param props.savedGroups - Groups persisted for the current quiz.
  * @param props.activeSavedGroupId - ID of the currently active saved group.
- * @param props.editingGroupId - ID of the saved group currently being edited.
  * @param props.openDescriptionGroupId - ID of the group whose description is
  * expanded.
  * @param props.onToggleGroup - Callback for activating or deactivating a group.
  * @param props.onToggleDescription - Callback for toggling a group description.
- * @param props.onToggleEditing - Callback for toggling saved-group edit mode.
  * @returns The Saved Groups section.
  */
 export default function SavedGroupsSection({
   savedGroups,
   activeSavedGroupId,
-  editingGroupId,
   openDescriptionGroupId,
   onToggleGroup,
   onToggleDescription,
-  onToggleEditing,
 }: SavedGroupsSectionProps) {
   /** Whether at least one saved group exists for the current quiz. */
   const hasSavedGroups = savedGroups.length > 0;
@@ -111,9 +96,6 @@ export default function SavedGroupsSection({
             const isDescriptionOpen =
               openDescriptionGroupId === savedGroup.id;
 
-            /** Whether this saved group is currently being edited. */
-            const isBeingEdited = editingGroupId === savedGroup.id;
-
             return (
               <div
                 key={savedGroup.id}
@@ -121,14 +103,12 @@ export default function SavedGroupsSection({
                   "overflow-hidden rounded-lg border transition-colors",
                   isActive
                     ? [
-                        "border-selected-surface-border",
-                        "bg-selected-surface",
-                        "text-selected-surface-text",
-                        "hover:bg-selected-surface-hover",
+                        "border-brand bg-button text-button-text",
+                        "hover:bg-button-hover",
                       ].join(" ")
                     : [
                         "border-border bg-surface text-text",
-                        "hover:border-brand-muted hover:bg-brand-soft",
+                        "hover:bg-selected-surface",
                       ].join(" "),
                 ].join(" ")}
               >
@@ -151,10 +131,9 @@ export default function SavedGroupsSection({
                     </span>
                   </button>
 
-                  {/* Saved-group secondary controls */}
-                  <div className="flex shrink-0 items-center gap-1 pr-2">
-                    {/* Optional description toggle */}
-                    {savedGroup.description && (
+                  {/* Optional description toggle */}
+                  {savedGroup.description && (
+                    <div className="flex shrink-0 items-center pr-2">
                       <button
                         type="button"
                         onClick={() =>
@@ -176,15 +155,14 @@ export default function SavedGroupsSection({
                           "text-xs font-bold transition-colors",
                           "focus-visible:outline-none focus-visible:ring-2",
                           "focus-visible:ring-focus",
-                          isDescriptionOpen
-                            ? [
-                                "bg-selected-control text-button-text",
-                                "hover:bg-selected-control-hover",
-                              ].join(" ")
-                            : isActive
+                          isActive
+                            ? isDescriptionOpen
+                              ? "bg-button-text/25 text-button-text"
+                              : "text-button-text hover:bg-button-text/20"
+                            : isDescriptionOpen
                               ? [
-                                  "text-selected-surface-text",
-                                  "hover:bg-brand-soft hover:text-text",
+                                  "bg-selected-control text-button-text",
+                                  "hover:bg-selected-control-hover",
                                 ].join(" ")
                               : [
                                   "text-text-secondary",
@@ -194,72 +172,18 @@ export default function SavedGroupsSection({
                       >
                         ?
                       </button>
-                    )}
-
-                    {/* Saved-group edit toggle */}
-                    <button
-                      type="button"
-                      onClick={() => onToggleEditing(savedGroup)}
-                      title={
-                        isBeingEdited
-                          ? "Stop editing saved group"
-                          : "Edit saved group"
-                      }
-                      aria-label={
-                        isBeingEdited
-                          ? `Stop editing ${savedGroup.name}`
-                          : `Edit ${savedGroup.name}`
-                      }
-                      aria-pressed={isBeingEdited}
-                      className={[
-                        "flex h-6 w-6 items-center justify-center rounded-md",
-                        "transition-colors",
-                        "focus-visible:outline-none focus-visible:ring-2",
-                        "focus-visible:ring-focus",
-                        isBeingEdited
-                          ? [
-                              "bg-selected-control text-button-text",
-                              "hover:bg-selected-control-hover",
-                            ].join(" ")
-                          : isActive
-                            ? [
-                                "text-selected-surface-text",
-                                "hover:bg-brand-soft hover:text-text",
-                              ].join(" ")
-                            : [
-                                "text-text-secondary",
-                                "hover:bg-brand-soft hover:text-text",
-                              ].join(" "),
-                      ].join(" ")}
-                    >
-                      {/* Pencil icon */}
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        className="h-3.5 w-3.5"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M16.862 3.487a2.1 2.1 0 0 1 2.97 2.97L8.25 18.04 4 19l.96-4.25L16.862 3.487Z"
-                        />
-                      </svg>
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Expanded saved-group description */}
                 {savedGroup.description && isDescriptionOpen && (
                   <div
                     className={[
-                      "border-t px-3 py-2",
-                      "text-xs leading-relaxed text-text-secondary",
+                      "border-t px-3 py-2 text-xs leading-relaxed",
                       isActive
-                        ? "border-selected-surface-border"
-                        : "border-border",
+                        ? "border-button-text/30 text-button-text"
+                        : "border-border text-text-secondary",
                     ].join(" ")}
                   >
                     {savedGroup.description}

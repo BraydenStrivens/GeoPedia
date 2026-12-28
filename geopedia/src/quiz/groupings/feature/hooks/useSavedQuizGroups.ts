@@ -29,6 +29,22 @@ const STORAGE_KEY = "quiz-groups";
 type StoredQuizGroups = Record<string, SavedQuizGroup[]>;
 
 /**
+ * Whether a stored group uses the current feature-ID format.
+ *
+ * Groups saved before the group editor rework could store property values
+ * instead of feature IDs. Those are dropped when loaded rather than converted.
+ *
+ * @param group - Group read from localStorage.
+ * @returns Whether the group stores feature IDs.
+ */
+function isFeatureIdGroup(group: SavedQuizGroup): boolean {
+  return (
+    group.source?.type === "features" &&
+    Array.isArray(group.source.featureIds)
+  );
+}
+
+/**
  * Result returned by `useSavedQuizGroups`.
  */
 type UseSavedQuizGroupsResult = {
@@ -128,7 +144,9 @@ export function useSavedQuizGroups(
     () => {
       const storedGroups = readStoredQuizGroups();
 
-      return storedGroups[quizStorageKey] ?? [];
+      return (storedGroups[quizStorageKey] ?? []).filter(
+        isFeatureIdGroup,
+      );
     },
   );
 
@@ -151,7 +169,7 @@ export function useSavedQuizGroups(
    *
    * @param name - User-facing name assigned to the group.
    * @param description - Optional explanation of the group's purpose.
-   * @param source - Property or manual feature selection defining the group.
+   * @param source - Feature IDs defining the group.
    * @returns Newly created saved group.
    */
   function saveGroup(
