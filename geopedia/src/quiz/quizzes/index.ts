@@ -45,6 +45,7 @@ import * as indonesiaQuizzes from "./countries/asia/indonesia";
 import * as japanQuizzes from "./countries/asia/japan";
 import * as kazakhstanQuizzes from "./countries/asia/kazakhstan";
 import * as kazakhstanTownQuizzes from "./countries/asia/kazakhstan/townQuizzes";
+import * as kyrgyzstanQuizzes from "./countries/asia/kyrgyzstan";
 import * as malaysiaQuizzes from "./countries/asia/malaysia";
 import * as mongoliaQuizzes from "./countries/asia/mongolia";
 import * as nepalQuizzes from "./countries/asia/nepal";
@@ -153,6 +154,7 @@ const countryFeatureQuizzes = {
   npl: Object.values(nepalQuizzes),
   kaz: Object.values(kazakhstanQuizzes),
   mng: Object.values(mongoliaQuizzes),
+  kgz: Object.values(kyrgyzstanQuizzes),
 
   // Oceania
   aus: Object.values(australiaQuizzes),
