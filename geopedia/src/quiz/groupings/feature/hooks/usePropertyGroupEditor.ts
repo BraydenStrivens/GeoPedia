@@ -132,6 +132,9 @@ type UsePropertyGroupEditorResult = {
   /** Clears every selected property value. */
   clearPropertySelection: () => void;
 
+  /** Selects every available property value. */
+  selectAllPropertyValues: () => void;
+
   /** Changes which GeoJSON property is used for grouping. */
   changeGroupingProperty: (propertyName: string) => void;
 
@@ -226,10 +229,11 @@ export function usePropertyGroupEditor({
   >(() =>
     selectedGroupingProperty
       ? {
-          [selectedGroupingProperty.property]: getInitialSelectedValues(
-            activeGroup,
-            selectedGroupingProperty,
-          ),
+          [selectedGroupingProperty.property]:
+            getInitialSelectedValues(
+              activeGroup,
+              selectedGroupingProperty,
+            ),
         }
       : {},
   );
@@ -249,7 +253,10 @@ export function usePropertyGroupEditor({
    * @param property - Grouping property whose values change.
    * @param values - Raw property values that should be checked.
    */
-  function setPropertyValues(property: string, values: Set<string>): void {
+  function setPropertyValues(
+    property: string,
+    values: Set<string>,
+  ): void {
     setSelectionsByProperty((currentSelections) => ({
       ...currentSelections,
       [property]: values,
@@ -433,6 +440,19 @@ export function usePropertyGroupEditor({
   }
 
   /**
+   * Selects every property value and immediately updates the active quiz.
+   */
+  function selectAllPropertyValues(): void {
+    const allValues = new Set(
+      groupingOptions.map((groupingOption) => groupingOption.value),
+    );
+
+    setSelectedValues(allValues);
+
+    applyPropertySelection(allValues);
+  }
+
+  /**
    * Changes which GeoJSON property is being used for grouping.
    *
    * Each grouping property keeps its own checked values, so the newly shown
@@ -570,6 +590,7 @@ export function usePropertyGroupEditor({
 
     togglePropertyValue,
     clearPropertySelection,
+    selectAllPropertyValues,
     changeGroupingProperty,
     loadPropertyGroup,
 

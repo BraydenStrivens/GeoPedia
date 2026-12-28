@@ -36,6 +36,9 @@ type PropertyGroupOptionsProps = {
 
   /** Clears every currently selected grouping-property value. */
   onDeselectAll: () => void;
+
+  /** Selects every grouping-property value. */
+  onSelectAll: () => void;
 };
 
 /**
@@ -53,6 +56,7 @@ type PropertyGroupOptionsProps = {
  * unavailable.
  * @param props.onToggleValue - Callback for toggling one grouping value.
  * @param props.onDeselectAll - Callback for clearing the complete selection.
+ * @param props.onSelectAll - Callback for selecting every value.
  * @returns Searchable property-group option controls.
  */
 export default function PropertyGroupOptions({
@@ -61,6 +65,7 @@ export default function PropertyGroupOptions({
   isInteractionBlocked,
   onToggleValue,
   onDeselectAll,
+  onSelectAll,
 }: PropertyGroupOptionsProps) {
   /** Search text used to filter visible property-group options. */
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,33 +105,20 @@ export default function PropertyGroupOptions({
    */
   const canDeselectAll = hasSelectedValues && !isInteractionBlocked;
 
+  /**
+   * Whether every value may be selected: at least one is unselected and the
+   * property workflow is not blocked.
+   */
+  const canSelectAll =
+    selectedValues.size < groupingOptions.length &&
+    !isInteractionBlocked;
+
   return (
     <>
-      {/* Selection information */}
-      <div className="mb-2 flex items-center justify-between">
-        {/* Selected / total count */}
-        <p className="text-xs font-medium text-text-secondary">
-          {selectedValues.size} / {groupingOptions.length}
-        </p>
-
-        {/* Deselect all property values */}
-        <button
-          type="button"
-          disabled={!canDeselectAll}
-          onClick={onDeselectAll}
-          className={[
-            "rounded text-xs font-medium underline",
-            "transition-colors",
-            "focus-visible:outline-none focus-visible:ring-2",
-            "focus-visible:ring-focus",
-            canDeselectAll
-              ? "text-text-secondary hover:text-brand"
-              : "cursor-default text-disabled-text",
-          ].join(" ")}
-        >
-          Deselect All
-        </button>
-      </div>
+      {/* Selected / total count */}
+      <p className="mb-2 text-xs font-medium text-text-secondary">
+        {selectedValues.size} / {groupingOptions.length}
+      </p>
 
       {/* Property-group search */}
       {shouldShowSearch && (
@@ -205,6 +197,45 @@ export default function PropertyGroupOptions({
             );
           })
         )}
+      </div>
+
+      {/* Bulk-selection controls */}
+      <div className="mt-2 flex items-center justify-between">
+        {/* Select every property value */}
+        <button
+          type="button"
+          disabled={!canSelectAll}
+          onClick={onSelectAll}
+          className={[
+            "rounded text-xs font-medium underline",
+            "transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2",
+            "focus-visible:ring-focus",
+            canSelectAll
+              ? "text-text-secondary hover:text-brand"
+              : "cursor-default text-disabled-text",
+          ].join(" ")}
+        >
+          Select All
+        </button>
+
+        {/* Deselect every property value */}
+        <button
+          type="button"
+          disabled={!canDeselectAll}
+          onClick={onDeselectAll}
+          className={[
+            "rounded text-xs font-medium underline",
+            "transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2",
+            "focus-visible:ring-focus",
+            canDeselectAll
+              ? "text-text-secondary hover:text-brand"
+              : "cursor-default text-disabled-text",
+          ].join(" ")}
+        >
+          Deselect All
+        </button>
       </div>
     </>
   );

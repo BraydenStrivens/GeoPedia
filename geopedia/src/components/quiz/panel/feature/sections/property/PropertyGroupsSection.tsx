@@ -76,6 +76,9 @@ type PropertyGroupsSectionProps = {
   /** Clears every selected grouping-property value. */
   onDeselectAll: () => void;
 
+  /** Selects every grouping-property value. */
+  onSelectAll: () => void;
+
   /** Opens the new saved-group metadata form. */
   onBeginSaving: () => void;
 
@@ -134,6 +137,7 @@ export default function PropertyGroupsSection({
   onChangeGroupingProperty,
   onToggleGroupingValue,
   onDeselectAll,
+  onSelectAll,
 
   onBeginSaving,
   onSave,
@@ -281,6 +285,7 @@ export default function PropertyGroupsSection({
             isInteractionBlocked={isInteractionBlocked}
             onToggleValue={onToggleGroupingValue}
             onDeselectAll={onDeselectAll}
+            onSelectAll={onSelectAll}
           />
 
           {/* Property-group persistence controls */}

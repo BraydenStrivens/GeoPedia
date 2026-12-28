@@ -644,6 +644,7 @@ export default function FeatureQuizGroupsPanel({
               propertyEditor.changeGroupingProperty
             }
             onToggleGroupingValue={propertyEditor.togglePropertyValue}
+            onSelectAll={propertyEditor.selectAllPropertyValues}
             onDeselectAll={propertyEditor.clearPropertySelection}
             onBeginSaving={beginSavingPropertyGroup}
             onSave={propertyEditor.saveCurrentPropertyGroup}
