@@ -222,10 +222,10 @@ export default function QuizGroupActions({
               type="button"
               onClick={onCancelEditing}
               className="
-                rounded text-xs font-medium
-                text-text-secondary underline
+                rounded-md bg-danger px-3 py-1
+                text-xs font-semibold text-danger-text
                 transition-colors
-                hover:text-brand
+                hover:bg-danger-hover
                 focus-visible:outline-none focus-visible:ring-2
                 focus-visible:ring-focus
               "
@@ -282,10 +282,10 @@ export default function QuizGroupActions({
                   type="button"
                   onClick={onCancelSaving}
                   className="
-                    rounded text-xs font-medium
-                    text-text-secondary underline
+                    rounded-md bg-danger px-3 py-1
+                    text-xs font-semibold text-danger-text
                     transition-colors
-                    hover:text-brand
+                    hover:bg-danger-hover
                     focus-visible:outline-none focus-visible:ring-2
                     focus-visible:ring-focus
                   "
@@ -303,10 +303,10 @@ export default function QuizGroupActions({
                 type="button"
                 onClick={onCancelWorkflow}
                 className="
-                  rounded text-xs font-medium
-                  text-text-secondary underline
+                  rounded-md bg-danger px-3 py-1
+                  text-xs font-semibold text-danger-text
                   transition-colors
-                  hover:text-brand
+                  hover:bg-danger-hover
                   focus-visible:outline-none focus-visible:ring-2
                   focus-visible:ring-focus
                 "
