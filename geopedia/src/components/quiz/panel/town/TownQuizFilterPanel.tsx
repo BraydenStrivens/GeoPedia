@@ -9,13 +9,14 @@
  *
  * - Restoring the complete generated town dataset.
  * - Preset population-ranked counts of 10, 25, 50, and 100 when available.
+ * - A population-rank range such as 10-25.
  * - An arbitrary custom count between 1 and the country's available town count.
  *
- * Numeric town counts are applied explicitly. Editing the custom count does not
- * alter the active quiz until the player selects Apply or presses Enter.
+ * Typed values are applied explicitly. Editing the range or custom count does
+ * not alter the active quiz until the player selects Apply or presses Enter.
  *
- * This component owns only temporary custom-input state. The active town count
- * itself remains owned by the hydrated town quiz client so the map labels and
+ * This component owns only temporary input state. The active filter itself
+ * remains owned by the hydrated town quiz client so the map labels and
  * quiz engine always consume the same filtered town collection.
  */
 
@@ -23,7 +24,10 @@
 
 import { useMemo, useState } from "react";
 
-import { TOWN_QUIZ_PRESET_COUNTS } from "@/quiz/groupings/town/townPopulationGroups";
+import {
+  TOWN_QUIZ_PRESET_COUNTS,
+  type TownQuizFilter,
+} from "@/quiz/groupings/town/townPopulationGroups";
 
 /**
  * Props required by the town quiz Filter panel.
@@ -32,19 +36,67 @@ type TownQuizFilterPanelProps = {
   /** Number of towns available in the country's complete generated dataset. */
   availableTownCount: number;
 
-  /**
-   * Currently applied town count.
-   *
-   * When this equals `availableTownCount`, Full Quiz is active.
-   */
-  activeTownCount: number;
+  /** Currently applied town subset. */
+  activeFilter: TownQuizFilter;
 
   /** Applies the complete generated town dataset. */
   onUseFullQuiz: () => void;
 
   /** Applies a population-ranked town count. */
   onApplyTownCount: (count: number) => void;
+
+  /** Applies a population-rank range. */
+  onApplyTownRange: (start: number, end: number) => void;
 };
+
+/**
+ * Parses a typed town number.
+ *
+ * @param input - Text typed by the player.
+ * @returns The whole number, or `null` when the text is not one.
+ */
+function parseTownNumber(input: string): number | null {
+  const trimmedInput = input.trim();
+
+  if (!/^\d+$/.test(trimmedInput)) {
+    return null;
+  }
+
+  const value = Number(trimmedInput);
+
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/** Classes shared by the panel's number inputs. */
+const NUMBER_INPUT_CLASS_NAME = `
+  min-w-0 flex-1 rounded-lg
+  border border-border bg-surface
+  px-3 py-2 text-sm text-text
+  outline-none transition-colors
+  hover:border-border-strong
+  focus:border-focus focus:ring-1 focus:ring-focus
+`;
+
+/**
+ * Classes for an Apply button, enabled or disabled.
+ *
+ * @param isEnabled - Whether the button can be clicked.
+ * @returns Tailwind classes.
+ */
+function getApplyButtonClassName(isEnabled: boolean): string {
+  return [
+    "rounded-lg border px-4 py-2",
+    "text-sm font-semibold transition-colors",
+    "focus-visible:outline-none focus-visible:ring-2",
+    "focus-visible:ring-focus",
+    isEnabled
+      ? [
+          "border-brand bg-button text-button-text",
+          "hover:border-brand-hover-strong hover:bg-button-hover",
+        ].join(" ")
+      : "cursor-default border-border bg-disabled text-disabled-text",
+  ].join(" ");
+}
 
 /**
  * Props required by one preset town-count button.
@@ -140,17 +192,31 @@ function TownCountPresetButton({
  *
  * @param props - Town Filter panel properties.
  * @param props.availableTownCount - Number of towns in the complete dataset.
- * @param props.activeTownCount - Currently applied population-ranked count.
+ * @param props.activeFilter - Currently applied town subset.
  * @param props.onUseFullQuiz - Callback for restoring the complete dataset.
  * @param props.onApplyTownCount - Callback for applying a numeric town count.
+ * @param props.onApplyTownRange - Callback for applying a population range.
  * @returns The town quiz Filter panel.
  */
 export default function TownQuizFilterPanel({
   availableTownCount,
-  activeTownCount,
+  activeFilter,
   onUseFullQuiz,
   onApplyTownCount,
+  onApplyTownRange,
 }: TownQuizFilterPanelProps) {
+  /**
+   * Town count currently applied, or `null` while a range is applied.
+   *
+   * Full Quiz counts as every available town.
+   */
+  const activeTownCount =
+    activeFilter.type === "full"
+      ? availableTownCount
+      : activeFilter.type === "count"
+        ? activeFilter.count
+        : null;
+
   /**
    * Custom town count currently typed by the player.
    *
@@ -158,7 +224,17 @@ export default function TownQuizFilterPanel({
    * the value is explicitly applied.
    */
   const [customTownCountInput, setCustomTownCountInput] = useState(
-    String(activeTownCount),
+    String(activeTownCount ?? availableTownCount),
+  );
+
+  /** First population rank typed into Town Range. */
+  const [rangeStartInput, setRangeStartInput] = useState(
+    activeFilter.type === "range" ? String(activeFilter.start) : "",
+  );
+
+  /** Last population rank typed into Town Range. */
+  const [rangeEndInput, setRangeEndInput] = useState(
+    activeFilter.type === "range" ? String(activeFilter.end) : "",
   );
 
   /**
@@ -183,21 +259,68 @@ export default function TownQuizFilterPanel({
    *
    * `null` indicates that the current input is not a valid safe integer.
    */
-  const parsedCustomTownCount = useMemo(() => {
-    const trimmedInput = customTownCountInput.trim();
+  const parsedCustomTownCount = parseTownNumber(customTownCountInput);
 
-    if (!/^\d+$/.test(trimmedInput)) {
+  const parsedRangeStart = parseTownNumber(rangeStartInput);
+  const parsedRangeEnd = parseTownNumber(rangeEndInput);
+
+  /**
+   * Why the typed range cannot be applied, shown once both boxes are filled.
+   *
+   * `null` when the range is valid, or when a box is still empty.
+   */
+  const rangeError = useMemo(() => {
+    if (!rangeStartInput.trim() || !rangeEndInput.trim()) {
       return null;
     }
 
-    const value = Number(trimmedInput);
-
-    if (!Number.isSafeInteger(value)) {
-      return null;
+    if (parsedRangeStart === null || parsedRangeEnd === null) {
+      return "Enter whole numbers.";
     }
 
-    return value;
-  }, [customTownCountInput]);
+    if (
+      parsedRangeStart < 1 ||
+      parsedRangeEnd < 1 ||
+      parsedRangeStart > availableTownCount ||
+      parsedRangeEnd > availableTownCount
+    ) {
+      return `Enter numbers from 1 to ${availableTownCount.toLocaleString()}.`;
+    }
+
+    if (parsedRangeStart === parsedRangeEnd) {
+      return "The two numbers must be different.";
+    }
+
+    if (parsedRangeStart > parsedRangeEnd) {
+      return "The first number must be lower than the second.";
+    }
+
+    return null;
+  }, [
+    rangeStartInput,
+    rangeEndInput,
+    parsedRangeStart,
+    parsedRangeEnd,
+    availableTownCount,
+  ]);
+
+  /** Whether the typed range is the one already applied. */
+  const isRangeActive =
+    parsedRangeStart !== null &&
+    parsedRangeEnd !== null &&
+    (activeFilter.type === "range"
+      ? activeFilter.start === parsedRangeStart &&
+        activeFilter.end === parsedRangeEnd
+      : activeFilter.type === "full" &&
+        parsedRangeStart === 1 &&
+        parsedRangeEnd === availableTownCount);
+
+  /** Whether the typed range is valid and would change the quiz. */
+  const canApplyTownRange =
+    parsedRangeStart !== null &&
+    parsedRangeEnd !== null &&
+    rangeError === null &&
+    !isRangeActive;
 
   /**
    * Whether the current custom input represents a valid and meaningful change.
@@ -209,7 +332,7 @@ export default function TownQuizFilterPanel({
     parsedCustomTownCount !== activeTownCount;
 
   /** Whether the complete generated town dataset is currently active. */
-  const isFullQuizActive = activeTownCount === availableTownCount;
+  const isFullQuizActive = activeFilter.type === "full";
 
   /**
    * Restores the complete generated town dataset and synchronizes the custom
@@ -246,6 +369,38 @@ export default function TownQuizFilterPanel({
     setCustomTownCountInput(String(parsedCustomTownCount));
 
     onApplyTownCount(parsedCustomTownCount);
+  }
+
+  /**
+   * Applies the typed population-rank range after validation.
+   */
+  function applyTownRange(): void {
+    if (
+      !canApplyTownRange ||
+      parsedRangeStart === null ||
+      parsedRangeEnd === null
+    ) {
+      return;
+    }
+
+    /* Normalize accepted input so values such as "010" become "10". */
+    setRangeStartInput(String(parsedRangeStart));
+    setRangeEndInput(String(parsedRangeEnd));
+
+    onApplyTownRange(parsedRangeStart, parsedRangeEnd);
+  }
+
+  /**
+   * Applies the range when Enter is pressed in either range box.
+   *
+   * @param event - Keyboard event from a range input.
+   */
+  function handleTownRangeKeyDown(
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ): void {
+    if (event.key === "Enter") {
+      applyTownRange();
+    }
   }
 
   /**
@@ -308,7 +463,7 @@ export default function TownQuizFilterPanel({
       {availablePresetCounts.length > 0 && (
         <div className="mb-5">
           <div className="mb-2 text-sm font-semibold text-text">
-            Town count
+            Town Count
           </div>
 
           <div className="space-y-1">
@@ -316,7 +471,10 @@ export default function TownQuizFilterPanel({
               <TownCountPresetButton
                 key={count}
                 count={count}
-                isSelected={activeTownCount === count}
+                isSelected={
+                  activeFilter.type === "count" &&
+                  activeFilter.count === count
+                }
                 onSelect={() => applyTownCountPreset(count)}
               />
             ))}
@@ -324,13 +482,70 @@ export default function TownQuizFilterPanel({
         </div>
       )}
 
+      {/* Population-rank range */}
+      <div className="mb-5">
+        <div className="mb-2 text-sm font-semibold text-text">
+          Town Range
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="First population rank"
+            value={rangeStartInput}
+            onChange={(event) =>
+              setRangeStartInput(event.target.value)
+            }
+            onKeyDown={handleTownRangeKeyDown}
+            className={NUMBER_INPUT_CLASS_NAME}
+          />
+
+          <span className="text-sm font-semibold text-text-secondary">
+            -
+          </span>
+
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="Last population rank"
+            value={rangeEndInput}
+            onChange={(event) => setRangeEndInput(event.target.value)}
+            onKeyDown={handleTownRangeKeyDown}
+            className={NUMBER_INPUT_CLASS_NAME}
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={applyTownRange}
+          disabled={!canApplyTownRange}
+          className={[
+            "mt-2 w-full",
+            getApplyButtonClassName(canApplyTownRange),
+          ].join(" ")}
+        >
+          Apply
+        </button>
+
+        <p
+          className={[
+            "mt-1 text-xs",
+            rangeError ? "text-danger" : "text-text-secondary",
+          ].join(" ")}
+        >
+          {rangeError ??
+            `Enter population ranks from 1 to ${availableTownCount.toLocaleString()}.`}
+        </p>
+      </div>
+
       {/* Arbitrary population-ranked town count */}
       <div>
         <label
           htmlFor="town-quiz-custom-count"
           className="mb-2 block text-sm font-semibold text-text"
         >
-          Custom town count
+          Custom Town Count
         </label>
 
         <div className="flex gap-2">

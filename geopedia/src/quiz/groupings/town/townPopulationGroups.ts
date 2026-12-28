@@ -40,6 +40,39 @@ export type TownQuizPresetCount =
   (typeof TOWN_QUIZ_PRESET_COUNTS)[number];
 
 /**
+ * Town subset currently applied to a town quiz.
+ *
+ * - `full`: every generated town.
+ * - `count`: the `count` most populous towns, with the capital guaranteed.
+ * - `range`: population ranks `start` to `end`, inclusive and 1-based. The
+ *   capital is not added, so a range contains exactly those ranks.
+ */
+export type TownQuizFilter =
+  | { type: "full" }
+  | { type: "count"; count: number }
+  | { type: "range"; start: number; end: number };
+
+/**
+ * Returns the items in a population-rank range.
+ *
+ * Items must already be ordered by population rank, as GeoPedia's generated
+ * town datasets are. Ranks are 1-based and inclusive, so 10-25 returns the
+ * 10th through 25th most populous items (16 items).
+ *
+ * @param items - Population-ranked items available to the quiz.
+ * @param start - First population rank to include.
+ * @param end - Last population rank to include.
+ * @returns Items whose population rank lies in the range.
+ */
+export function getTownRangeGroup<T>(
+  items: T[],
+  start: number,
+  end: number,
+): T[] {
+  return items.slice(Math.max(0, start - 1), Math.max(0, end));
+}
+
+/**
  * Returns the highest-population items for a population-based quiz group while
  * guaranteeing that the national capital occupies one of the requested slots.
  *

@@ -19,7 +19,11 @@ import TownQuizPanelControls from "@/components/quiz/controls/town/TownQuizPanel
 import TownQuizOverlay from "@/components/quiz/overlay/TownQuizOverlay";
 import TownQuizFilterPanel from "@/components/quiz/panel/town/TownQuizFilterPanel";
 import TownQuizSettingsPanel from "@/components/quiz/panel/town/TownQuizSettingsPanel";
-import { getTownPopulationGroup } from "@/quiz/groupings/town/townPopulationGroups";
+import {
+  getTownPopulationGroup,
+  getTownRangeGroup,
+  type TownQuizFilter,
+} from "@/quiz/groupings/town/townPopulationGroups";
 import { useTownQuiz } from "@/quiz/hooks/useTownQuiz";
 import { useTownQuizSettings } from "@/quiz/hooks/useTownQuizSettings";
 import { getTownQuestionName } from "@/quiz/town/getTownQuestionName";
@@ -55,13 +59,14 @@ export default function HydratedTownQuizMapClient({
   townConfig,
 }: HydratedTownQuizMapClientProps) {
   /**
-   * Number of population-ranked questions currently participating in the quiz.
+   * Town subset currently participating in the quiz: everything, the top N
+   * towns, or a population-rank range.
    *
    * The complete question set is active initially.
    */
-  const [activeTownCount, setActiveTownCount] = useState(
-    quiz.questions.length,
-  );
+  const [activeFilter, setActiveFilter] = useState<TownQuizFilter>({
+    type: "full",
+  });
 
   /** Whether the floating town Filter panel is currently visible. */
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -106,22 +111,32 @@ export default function HydratedTownQuizMapClient({
   /**
    * Questions currently participating in the quiz.
    *
-   * Full Quiz preserves the complete question set exactly. Numeric filters use
+   * Full Quiz preserves the complete question set exactly. Town counts use
    * the shared population-group helper and evaluate each question's canonical
    * town data so the national capital remains included without discarding
-   * question-specific data such as prompts.
+   * question-specific data such as prompts. Ranges contain exactly the chosen
+   * population ranks.
    */
   const activeQuestions = useMemo(() => {
-    if (activeTownCount === quiz.questions.length) {
-      return quiz.questions;
-    }
+    switch (activeFilter.type) {
+      case "full":
+        return quiz.questions;
 
-    return getTownPopulationGroup(
-      quiz.questions,
-      activeTownCount,
-      (question) => question.town,
-    );
-  }, [quiz.questions, activeTownCount]);
+      case "count":
+        return getTownPopulationGroup(
+          quiz.questions,
+          activeFilter.count,
+          (question) => question.town,
+        );
+
+      case "range":
+        return getTownRangeGroup(
+          quiz.questions,
+          activeFilter.start,
+          activeFilter.end,
+        );
+    }
+  }, [quiz.questions, activeFilter]);
 
   /**
    * Whether the active question subset contains at least one settlement whose
@@ -176,16 +191,38 @@ export default function HydratedTownQuizMapClient({
    * Restores the complete town question set.
    */
   function useFullTownQuiz(): void {
-    setActiveTownCount(quiz.questions.length);
+    setActiveFilter({ type: "full" });
   }
 
   /**
    * Applies a population-ranked town count.
    *
+   * A count covering every town is the same as Full Quiz.
+   *
    * @param count - Number of town questions that should participate in the quiz.
    */
   function applyTownCount(count: number): void {
-    setActiveTownCount(count);
+    setActiveFilter(
+      count >= quiz.questions.length
+        ? { type: "full" }
+        : { type: "count", count },
+    );
+  }
+
+  /**
+   * Applies a population-rank range.
+   *
+   * A range covering every town is the same as Full Quiz.
+   *
+   * @param start - First population rank to include.
+   * @param end - Last population rank to include.
+   */
+  function applyTownRange(start: number, end: number): void {
+    setActiveFilter(
+      start <= 1 && end >= quiz.questions.length
+        ? { type: "full" }
+        : { type: "range", start, end },
+    );
   }
 
   /**
@@ -267,9 +304,10 @@ export default function HydratedTownQuizMapClient({
         filterPanel={
           <TownQuizFilterPanel
             availableTownCount={quiz.questions.length}
-            activeTownCount={activeTownCount}
+            activeFilter={activeFilter}
             onUseFullQuiz={useFullTownQuiz}
             onApplyTownCount={applyTownCount}
+            onApplyTownRange={applyTownRange}
           />
         }
       />
