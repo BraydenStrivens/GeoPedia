@@ -323,6 +323,10 @@ results CSVs and previews go to `data/intermediate/countries/<country>/geoguessr
   panorama to be inside the country, since their radius can cross the border.
 - Both checks share `metadata-cache.jsonl`, and every official panorama found settles any
   feature or town it falls in, so larger layers are nearly free and re-runs cost nothing.
+- Check the uncovered features with a deeper probe (~150 road points each). If it finds
+  coverage the 30-point sample missed, raise `SAMPLE_SIZE` for that country. In
+  countries with sparse coverage on dirt roads, also add `"track"` to `ROAD_CLASSES`
+  (Mongolia: 150 samples plus tracks).
 - A layer (or town list) where everything is covered gets no property, so the filter
   stays hidden.
 - Processing scripts and `town-quiz-data.ts` rewrite their files without the property:
