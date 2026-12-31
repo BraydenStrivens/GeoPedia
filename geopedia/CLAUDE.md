@@ -17,7 +17,7 @@ For country `<country>` (kebab-case) in continent `<continent>` (`europe`, `asia
 | Intermediate files, PNG previews | `data/intermediate/countries/<country>/<topic>/` (e.g. `admin/previews/`) |
 | Production GeoJSON | `public/data/countries/<country>/geojson/<dataset>.geojson` |
 | Images (flags, etc.) | `public/data/countries/<country>/<kebab-topic>/<Name>.svg` |
-| Scripts | `scripts/countries/<continent>/<country>/{download,inspect,process,generate}/` |
+| Scripts | `scripts/countries/<continent>/<country>/{download,inspect,process,generate,geoguessr-coverage}/` |
 | Map configs | `src/maps/configs/countries/<continent>/<country>/` |
 | Quiz configs | `src/quiz/quizzes/countries/<continent>/<country>/` |
 | Generated question data | `src/quiz/quizzes/countries/<continent>/<country>/data/` |
@@ -289,6 +289,45 @@ Road numbering notes (from Norway):
 In both pipelines, the user picks between candidates by viewing the PNGs. Pin the chosen
 candidate as a constant (`SELECTED_FILTER = "F5"`, `SELECTED_CANDIDATE = "S2"`) and make
 later scripts depend on it.
+
+## GeoGuessr coverage (`geoguessr` property)
+
+Every country gets GeoGuessr Only filters on its quizzes and its default town quiz,
+built after the GeoJSONs by three scripts in
+`scripts/countries/<continent>/<country>/geoguessr-coverage/` (reference: Ukraine; copy
+and change the path constants, `LAYERS` and the outline file). Intermediates, the cache,
+results CSVs and previews go to `data/intermediate/countries/<country>/geoguessr/`.
+
+1. `extract-road-points.py` (no `-I`): drivable roads from the country's `.osm.pbf`,
+   thinned to points ~250 m apart with their road class → `road-points.npz`. Only re-run
+   when the extract changes.
+2. `geojson-coverage.py`: for every GeoJSON in `LAYERS` (smallest features first; it fails
+   if a GeoJSON in the folder isn't listed), asks the Street View metadata endpoint (key
+   `STREET_VIEW_STATIC_KEY` in `.env.local`) about up to 30 road points per feature,
+   major roads first, and stops at the first panorama inside the feature. Any GeoJSON
+   with a boolean `geoguessr` property gets the GeoGuessr Only toggle; no quiz or UI
+   config is needed.
+3. `town-coverage.py`: adds `geoguessr` to each town in
+   `public/data/global/towns/countries/<iso3>.json`, which shows a GeoGuessr Only checkbox
+   in the town Filter panel (applied before Top N / ranges). A town is covered when an
+   official panorama lies within a population-scaled radius (500 m / 1 km / 2 km) of its
+   point. Lookups at the point alone fail in cities (user photospheres shadow everything:
+   Kyiv came out uncovered), so it looks from road points too. It prints borderline towns
+   (nearest panorama beyond 60% of the radius) for checking by hand. Configured town
+   quizzes (images on chosen towns) need no check: their towns all have coverage.
+
+- Only panoramas credited to Google count. The endpoint returns just the nearest
+  panorama, often a user photosphere (Kyiv's Khreshchatyk), so those are misses.
+- Panoramas within 100 m of the country's outer boundary are ignored: a Russian road
+  pano 16 m inside the OSM border made Luhansk Oblast "covered". Towns also require the
+  panorama to be inside the country, since their radius can cross the border.
+- Both checks share `metadata-cache.jsonl`, and every official panorama found settles any
+  feature or town it falls in, so larger layers are nearly free and re-runs cost nothing.
+- A layer (or town list) where everything is covered gets no property, so the filter
+  stays hidden.
+- Processing scripts and `town-quiz-data.ts` rewrite their files without the property:
+  re-run the coverage scripts afterwards (cached, so fast).
+- The user checks the results against map-making.app.
 
 ## Older patterns (Asia etc.); don't copy by default
 
