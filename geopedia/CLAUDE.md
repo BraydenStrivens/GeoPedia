@@ -327,6 +327,11 @@ results CSVs and previews go to `data/intermediate/countries/<country>/geoguessr
   coverage the 30-point sample missed, raise `SAMPLE_SIZE` for that country. In
   countries with sparse coverage on dirt roads, also add `"track"` to `ROAD_CLASSES`
   (Mongolia: 150 samples plus tracks).
+- If uncovered towns in a densely covered country have plenty of official panoramas just
+  outside the radius, the town points are off (Finland's are rounded to whole
+  arc-minutes). Widen `TOWN_RADII_M` for that country only (Finland: 1.5 km under 100k).
+  Keep the small radii in sparse countries, where a highway passing 1-2 km away isn't
+  the town.
 - Very wide countries (Russia) use a border filter that projects around each panorama,
   since one projection distorts distances far from the centre. Copy Russia's
   `BorderFilter` for the USA, Canada, etc. For very large extracts, set `SPACING_M = 500`.
