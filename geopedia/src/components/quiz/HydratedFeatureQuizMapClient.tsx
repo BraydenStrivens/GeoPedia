@@ -106,7 +106,7 @@ export default function HydratedFeatureQuizMapClient({
    * This filter is independent of the active quiz group, allowing it to combine
    * with Full Quiz, property groups, saved groups, and manual groups.
    *
-   * This feature is only available for global quizzes.
+   * Available for any quiz whose GeoJSON has a boolean `geoguessr` property.
    */
   const [isGeoGuessrOnly, setIsGeoGuessrOnly] = useState(false);
 
@@ -127,12 +127,14 @@ export default function HydratedFeatureQuizMapClient({
   });
 
   /**
-   * Stable map feature IDs belonging to countries currently included in
-   * GeoGuessr.
+   * Stable map feature IDs of features with GeoGuessr coverage.
    *
-   * The GeoGuessr flag is stored directly on the world-country GeoJSON
-   * features. Maps without that property naturally produce an empty set and
-   * therefore do not expose GeoGuessr-only filtering behavior.
+   * The GeoGuessr flag is stored directly on the GeoJSON features: countries
+   * included in GeoGuessr on the world map, and features with official
+   * Street View coverage on country maps
+   * (scripts/countries/.../geoguessr-coverage). Maps without that property naturally
+   * produce an empty set and therefore do not expose GeoGuessr-only
+   * filtering behavior.
    */
   const geoGuessrFeatureIds = useMemo(() => {
     const featureIds = new Set<string>();

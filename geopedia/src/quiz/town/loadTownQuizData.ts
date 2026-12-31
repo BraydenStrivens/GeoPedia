@@ -60,7 +60,8 @@ function isTownData(value: unknown): value is TownData {
     Number.isFinite(town.population) &&
     typeof town.populationRank === "number" &&
     Number.isInteger(town.populationRank) &&
-    typeof town.isCapital === "boolean"
+    typeof town.isCapital === "boolean" &&
+    (town.geoguessr === undefined || typeof town.geoguessr === "boolean")
   );
 }
 

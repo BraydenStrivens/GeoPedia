@@ -53,7 +53,7 @@ type FeatureQuizGroupsPanelProps = {
   /** Whether GeoGuessr Only filtering is enabled. */
   isGeoGuessrOnly: boolean;
 
-  /** Feature IDs of GeoGuessr countries. */
+  /** Feature IDs of features with GeoGuessr coverage. */
   geoGuessrFeatureIds: ReadonlySet<string>;
 
   /** Whether answer labels are shown on the map while editing. */

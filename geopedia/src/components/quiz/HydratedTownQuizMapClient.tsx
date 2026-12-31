@@ -2,7 +2,7 @@
  * Coordinates GeoPedia's hydrated town-based quiz experience.
  *
  * This component connects a town quiz to its persisted settings, population
- * filtering, location-guessing engine, MapLibre town presentation, floating
+ * and GeoGuessr filtering, location-guessing engine, MapLibre town presentation, floating
  * Settings and Filter panels, and quiz overlay.
  *
  * Town-specific orchestration lives here so the shared `QuizMapClient`
@@ -68,6 +68,14 @@ export default function HydratedTownQuizMapClient({
     type: "full",
   });
 
+  /**
+   * Whether only towns with GeoGuessr coverage take part.
+   *
+   * Applied before the population filter, so Top 25 means the 25 most
+   * populous towns with coverage.
+   */
+  const [isGeoGuessrOnly, setIsGeoGuessrOnly] = useState(false);
+
   /** Whether the floating town Filter panel is currently visible. */
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
@@ -109,9 +117,38 @@ export default function HydratedTownQuizMapClient({
   );
 
   /**
+   * Whether the country's towns carry GeoGuessr coverage data.
+   *
+   * The property is left out for countries that were not checked, are not
+   * in GeoGuessr, or have every town covered, which hides the filter.
+   */
+  const supportsGeoGuessrFilter = useMemo(
+    () =>
+      quiz.questions.some(
+        (question) => typeof question.town.geoguessr === "boolean",
+      ),
+    [quiz.questions],
+  );
+
+  /**
+   * Questions available to the population filter: every question, or only
+   * towns with GeoGuessr coverage while GeoGuessr Only is enabled. The
+   * population order is preserved, so ranks count among these towns.
+   */
+  const availableQuestions = useMemo(
+    () =>
+      isGeoGuessrOnly
+        ? quiz.questions.filter(
+            (question) => question.town.geoguessr === true,
+          )
+        : quiz.questions,
+    [quiz.questions, isGeoGuessrOnly],
+  );
+
+  /**
    * Questions currently participating in the quiz.
    *
-   * Full Quiz preserves the complete question set exactly. Town counts use
+   * Full Quiz preserves the available question set exactly. Town counts use
    * the shared population-group helper and evaluate each question's canonical
    * town data so the national capital remains included without discarding
    * question-specific data such as prompts. Ranges contain exactly the chosen
@@ -120,23 +157,23 @@ export default function HydratedTownQuizMapClient({
   const activeQuestions = useMemo(() => {
     switch (activeFilter.type) {
       case "full":
-        return quiz.questions;
+        return availableQuestions;
 
       case "count":
         return getTownPopulationGroup(
-          quiz.questions,
+          availableQuestions,
           activeFilter.count,
           (question) => question.town,
         );
 
       case "range":
         return getTownRangeGroup(
-          quiz.questions,
+          availableQuestions,
           activeFilter.start,
           activeFilter.end,
         );
     }
-  }, [quiz.questions, activeFilter]);
+  }, [availableQuestions, activeFilter]);
 
   /**
    * Whether the active question subset contains at least one settlement whose
@@ -203,7 +240,7 @@ export default function HydratedTownQuizMapClient({
    */
   function applyTownCount(count: number): void {
     setActiveFilter(
-      count >= quiz.questions.length
+      count >= availableQuestions.length
         ? { type: "full" }
         : { type: "count", count },
     );
@@ -219,10 +256,23 @@ export default function HydratedTownQuizMapClient({
    */
   function applyTownRange(start: number, end: number): void {
     setActiveFilter(
-      start <= 1 && end >= quiz.questions.length
+      start <= 1 && end >= availableQuestions.length
         ? { type: "full" }
         : { type: "range", start, end },
     );
+  }
+
+  /**
+   * Enables or disables GeoGuessr Only.
+   *
+   * The number of available towns changes, so the population filter goes back
+   * to Full Quiz rather than keeping counts or ranks that may no longer fit.
+   *
+   * @param isEnabled - Whether only towns with coverage should take part.
+   */
+  function changeGeoGuessrOnly(isEnabled: boolean): void {
+    setIsGeoGuessrOnly(isEnabled);
+    setActiveFilter({ type: "full" });
   }
 
   /**
@@ -303,11 +353,16 @@ export default function HydratedTownQuizMapClient({
         }
         filterPanel={
           <TownQuizFilterPanel
-            availableTownCount={quiz.questions.length}
+            /* Remounting resets the typed counts to the new town total. */
+            key={isGeoGuessrOnly ? "geoguessr" : "all"}
+            availableTownCount={availableQuestions.length}
             activeFilter={activeFilter}
+            supportsGeoGuessrFilter={supportsGeoGuessrFilter}
+            isGeoGuessrOnly={isGeoGuessrOnly}
             onUseFullQuiz={useFullTownQuiz}
             onApplyTownCount={applyTownCount}
             onApplyTownRange={applyTownRange}
+            onGeoGuessrOnlyChange={changeGeoGuessrOnly}
           />
         }
       />

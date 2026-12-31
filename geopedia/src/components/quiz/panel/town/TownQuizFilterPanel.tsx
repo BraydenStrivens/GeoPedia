@@ -11,6 +11,8 @@
  * - Preset population-ranked counts of 10, 25, 50, and 100 when available.
  * - A population-rank range such as 10-25.
  * - An arbitrary custom count between 1 and the country's available town count.
+ * - GeoGuessr Only, when the country's towns carry coverage data. It narrows
+ *   the available towns first, so counts and ranges apply among them.
  *
  * Typed values are applied explicitly. Editing the range or custom count does
  * not alter the active quiz until the player selects Apply or presses Enter.
@@ -39,6 +41,12 @@ type TownQuizFilterPanelProps = {
   /** Currently applied town subset. */
   activeFilter: TownQuizFilter;
 
+  /** Whether the country's towns carry GeoGuessr coverage data. */
+  supportsGeoGuessrFilter: boolean;
+
+  /** Whether only towns with GeoGuessr coverage take part. */
+  isGeoGuessrOnly: boolean;
+
   /** Applies the complete generated town dataset. */
   onUseFullQuiz: () => void;
 
@@ -47,6 +55,9 @@ type TownQuizFilterPanelProps = {
 
   /** Applies a population-rank range. */
   onApplyTownRange: (start: number, end: number) => void;
+
+  /** Enables or disables GeoGuessr Only. */
+  onGeoGuessrOnlyChange: (isEnabled: boolean) => void;
 };
 
 /**
@@ -193,17 +204,23 @@ function TownCountPresetButton({
  * @param props - Town Filter panel properties.
  * @param props.availableTownCount - Number of towns in the complete dataset.
  * @param props.activeFilter - Currently applied town subset.
+ * @param props.supportsGeoGuessrFilter - Whether GeoGuessr Only is offered.
+ * @param props.isGeoGuessrOnly - Whether GeoGuessr Only is enabled.
  * @param props.onUseFullQuiz - Callback for restoring the complete dataset.
  * @param props.onApplyTownCount - Callback for applying a numeric town count.
  * @param props.onApplyTownRange - Callback for applying a population range.
+ * @param props.onGeoGuessrOnlyChange - Callback for changing GeoGuessr Only.
  * @returns The town quiz Filter panel.
  */
 export default function TownQuizFilterPanel({
   availableTownCount,
   activeFilter,
+  supportsGeoGuessrFilter,
+  isGeoGuessrOnly,
   onUseFullQuiz,
   onApplyTownCount,
   onApplyTownRange,
+  onGeoGuessrOnlyChange,
 }: TownQuizFilterPanelProps) {
   /**
    * Town count currently applied, or `null` while a range is applied.
@@ -458,6 +475,35 @@ export default function TownQuizFilterPanel({
       >
         Use Full Quiz
       </button>
+
+      {supportsGeoGuessrFilter && (
+        /* Optional GeoGuessr coverage filter, applied before the counts */
+        <div className="-mt-2 mb-4 flex w-full items-center justify-end">
+          <label
+            className="
+              flex cursor-pointer items-center gap-2
+              text-sm font-medium text-text-secondary
+            "
+          >
+            <span>GeoGuessr Only</span>
+
+            <input
+              type="checkbox"
+              checked={isGeoGuessrOnly}
+              onChange={(event) =>
+                onGeoGuessrOnlyChange(event.target.checked)
+              }
+              className="
+                h-4 w-4 cursor-pointer
+                accent-[var(--brand-color)]
+                focus-visible:outline-none
+                focus-visible:ring-2
+                focus-visible:ring-focus
+              "
+            />
+          </label>
+        </div>
+      )}
 
       {/* Population-ranked preset counts */}
       {availablePresetCounts.length > 0 && (

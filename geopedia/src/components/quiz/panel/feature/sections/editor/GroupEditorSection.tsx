@@ -45,7 +45,7 @@ type GroupEditorSectionProps = {
 
   /**
    * Features that may be shown and selected, or `null` for all features.
-   * GeoGuessr Only limits this to GeoGuessr countries.
+   * GeoGuessr Only limits this to features with GeoGuessr coverage.
    */
   visibleFeatureIds: ReadonlySet<string> | null;
 

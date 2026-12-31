@@ -295,6 +295,16 @@ export interface TownData {
 
   /** Whether this settlement is the country's national capital. */
   isCapital: boolean;
+
+  /**
+   * Whether the settlement has official Street View coverage near its centre
+   * (scripts/countries/.../geoguessr-coverage/town-coverage.py).
+   *
+   * Absent when the country's towns were not checked, the country is not in
+   * GeoGuessr, or every town is covered; the GeoGuessr Only filter is then
+   * hidden.
+   */
+  geoguessr?: boolean;
 }
 
 /**
