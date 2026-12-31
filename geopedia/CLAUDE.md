@@ -332,6 +332,9 @@ results CSVs and previews go to `data/intermediate/countries/<country>/geoguessr
   arc-minutes). Widen `TOWN_RADII_M` for that country only (Finland: 1.5 km under 100k).
   Keep the small radii in sparse countries, where a highway passing 1-2 km away isn't
   the town.
+- Towns the user checks by hand go in `TOWN_OVERRIDES` (`{name: True/False}`) in that
+  country's `town-coverage.py`. Unmatched entries raise an error. Copy Kazakhstan's
+  version, which has it (Dossor: coverage only on the highway through town).
 - Very wide countries (Russia) use a border filter that projects around each panorama,
   since one projection distorts distances far from the centre. Copy Russia's
   `BorderFilter` for the USA, Canada, etc. For very large extracts, set `SPACING_M = 500`.

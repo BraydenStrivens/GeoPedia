@@ -92,6 +92,13 @@ TOWN_RADII_M = [
 
 BORDERLINE_SHARE = 0.6
 
+# Towns checked by hand on map-making.app, as {name: has_coverage}. These
+# replace the computed result; every entry must match a town.
+TOWN_OVERRIDES = {
+    "Dossor": True,  # coverage only on the highway through town, 539 m from the point
+}
+OVERRIDE_REASON = "override (checked by hand)"
+
 WORKERS = 16
 
 PROPERTY = "geoguessr"
@@ -225,6 +232,29 @@ def check_town(town, client, panoramas, points):
     return result("no official panoramas", calls)
 
 
+def apply_overrides(towns, results):
+    applied = set()
+    updated = []
+
+    for town, result in zip(towns, results):
+        if town["name"] in TOWN_OVERRIDES:
+            applied.add(town["name"])
+            result = (TOWN_OVERRIDES[town["name"]], OVERRIDE_REASON, *result[2:])
+
+        updated.append(result)
+
+    if applied != set(TOWN_OVERRIDES):
+        raise ValueError(f"Town overrides not applied: {sorted(set(TOWN_OVERRIDES) - applied)}")
+
+    return updated
+
+
+def is_borderline(result):
+    has_coverage, reason, radius, found, _calls = result
+
+    return has_coverage and reason != OVERRIDE_REASON and found is not None and found > BORDERLINE_SHARE * radius
+
+
 def write_results(towns, results):
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -234,7 +264,8 @@ def write_results(towns, results):
             ["rank", "town", "population", PROPERTY, "reason", "radius_m", "panorama_distance_m", "borderline", "calls"]
         )
 
-        for town, (has_coverage, reason, radius, found, calls) in zip(towns, results):
+        for town, result in zip(towns, results):
+            has_coverage, reason, radius, found, calls = result
             writer.writerow(
                 [
                     town["populationRank"],
@@ -244,7 +275,7 @@ def write_results(towns, results):
                     reason,
                     radius,
                     "" if found is None else round(found),
-                    has_coverage and found > BORDERLINE_SHARE * radius,
+                    is_borderline(result),
                     calls,
                 ]
             )
@@ -276,6 +307,8 @@ def main():
     finally:
         client.close()
 
+    results = apply_overrides(towns, results)
+
     covered = sum(result[0] for result in results)
     all_covered = covered == len(towns)
 
@@ -290,7 +323,7 @@ def main():
 
     missing = [town["name"] for town, result in zip(towns, results) if not result[0]]
     borderline = [
-        (town, result) for town, result in zip(towns, results) if result[0] and result[3] > BORDERLINE_SHARE * result[2]
+        (town, result) for town, result in zip(towns, results) if is_borderline(result)
     ]
 
     print(f"{covered:,} of {len(towns):,} towns with coverage")
