@@ -327,6 +327,9 @@ results CSVs and previews go to `data/intermediate/countries/<country>/geoguessr
   coverage the 30-point sample missed, raise `SAMPLE_SIZE` for that country. In
   countries with sparse coverage on dirt roads, also add `"track"` to `ROAD_CLASSES`
   (Mongolia: 150 samples plus tracks).
+- Very wide countries (Russia) use a border filter that projects around each panorama,
+  since one projection distorts distances far from the centre. Copy Russia's
+  `BorderFilter` for the USA, Canada, etc. For very large extracts, set `SPACING_M = 500`.
 - A layer (or town list) where everything is covered gets no property, so the filter
   stays hidden.
 - Processing scripts and `town-quiz-data.ts` rewrite their files without the property:
