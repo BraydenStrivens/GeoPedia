@@ -72,6 +72,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 
 # The metadata client, border filter, sampling, cache, outline and road points
 # are shared with the GeoJSON coverage check.
+sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 _spec = importlib.util.spec_from_file_location("geojson_coverage", SCRIPT_DIR / "geojson-coverage.py")
 coverage = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(coverage)
